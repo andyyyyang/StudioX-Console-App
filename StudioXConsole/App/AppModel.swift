@@ -279,6 +279,8 @@ final class AppModel {
     /// 示範模式的截圖：-demoTab、-demoRoute 打開指定的畫面
     private func openDemoScreen() {
         let defaults = UserDefaults.standard
+        // -demoMail YES：收件匣、客服信用信箱模式看（每次照參數設，不會留到下一張）
+        defaults.set(defaults.bool(forKey: "demoMail"), forKey: MailMode.key)
         switch defaults.string(forKey: "demoTab") {
         case "sites": goToSites()
         case "orders": tab = .orders
@@ -294,6 +296,7 @@ final class AppModel {
         case "order": open(.order(site: shop, id: "o1"))
         case "member": open(.member(site: shop, id: "u1"))
         case "thread": open(.thread(site: shop, id: "t1"))
+        case "mailthread": open(.thread(site: shop, id: "t5"))
         case "line": open(.xenaConversation(site: shop, id: "yc1"))
         case "products": open(.collection(site: shop, entity: "product"))
         case "shipped": open(.order(site: shop, id: "o3"))

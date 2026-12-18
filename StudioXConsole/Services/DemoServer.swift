@@ -7,9 +7,10 @@ import Foundation
 ///
 /// 其他啟動參數：
 ///   -demoTab sites|orders|inbox|account|search   打開哪個分頁
-///   -demoRoute site|traffic|order|member|thread|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話）
+///   -demoRoute site|traffic|order|member|thread|mailthread|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話；mailthread：廠商來信，信箱模式看）
 ///   -demoSheet today|chenmai.studiox.tw   首頁卡片打開的 sheet
 ///   -demoLock YES   顯示 Face ID 的鎖定畫面
+///   -demoMail YES   收件匣、客服信用信箱模式看（配 -demoTab inbox、-demoRoute mailthread）
 ///   -demoTools YES   對話頁打開輸入列的「＋」選單（配 -demoRoute line）
 nonisolated enum DemoServer {
     /// 現在是示範模式（歡迎頁按了「先看看示範」，登出就結束）
@@ -412,7 +413,7 @@ nonisolated enum DemoServer {
             guard site == "chenmai.studiox.tw" else { return #"{"threads":[]}"# }
             // 全部紀錄（status: all）：連已回覆、已結案的一起
             return args["status"]?.string == "all" ? history(threadHistory, key: "threads", args: args) : threads
-        case ("get", "support_thread"): return thread
+        case ("get", "support_thread"): return args["id"]?.string == "t5" ? vendorThread : thread
         case ("list", "assistant_conversation"):
             // 和網站一樣照 status 篩：open＝等專人＋專人接手、ai＝Xena 回答中
             let all = site == "studiox.tw" ? conversations : site == "chenmai.studiox.tw" ? shopConversations : nil
@@ -569,6 +570,20 @@ nonisolated enum DemoServer {
       "orders":[{"id":"o2","orderNumber":"CM-24100607","statusLabel":"已付款","totalLabel":"NT$860","itemSummary":"手工蛋捲禮盒 ×1"}]}}
     """ }
 
+    /// 一般信件（客服信箱收到的廠商來信）：Outlook 式的引用舊信、保密聲明、同一封寄了兩次、附件，給信箱模式看
+    private static var vendorThread: String { """
+    {"thread":{"id":"t5","subject":"RE: 付款頁出現 IP 交易限制","categoryLabel":"其他","status":"open","statusLabel":"等回覆","waitingHours":50,"messageCount":5,
+      "customer":"晴空金流客服","contactEmail":"demo-support@example.com",
+      "messages":[
+       {"id":"m51","direction":"out","body":"您好，我們的商店（晨麥手作）在付款頁一直出現 IP 交易限制的錯誤，客人沒辦法刷卡。想請問要怎麼處理？\\n\\n晨麥手作 Andy","author":"Andy","createdAt":"\(ago(hours: 120))"},
+       {"id":"m52","direction":"in","body":"您好：\\n\\n感謝您的來信。\\n\\n經查詢，貴商店目前有開啟 IP 交易限制，系統只接受白名單內的伺服器 IP 送出交易。\\n請提供貴商店網站伺服器的對外 IP，我們會協助加入白名單；或是您也可以到商店後台的安全設定自行關閉這項限制。\\n\\n如有其他問題，歡迎隨時與我們聯繫。\\n\\n晴空金流 客服中心\\n林小姐\\n客服專線 02-0000-0000\\n<mailto:demo-support@example.com>\\n\\n------------------------------------------------------------\\n本通訊及其所有附件所含之資訊均屬限閱文件，僅供指定之收件人使用，若您並非指定收件人，請勿閱讀、複製、使用或揭露本通訊之任何內容，並請立即通知寄件人並刪除本通訊。\\nThis e-mail and any attachments are confidential and intended solely for the addressee.\\n\\nFrom: 晨麥手作 <demo-shop@example.com>\\nSent: Monday, December 14, 2026 10:12 AM\\nTo: 晴空金流客服 <demo-support@example.com>\\nSubject: 付款頁出現 IP 交易限制\\n\\n您好，我們的商店（晨麥手作）在付款頁一直出現 IP 交易限制的錯誤，客人沒辦法刷卡。想請問要怎麼處理？\\n\\n晨麥手作 Andy","author":"晴空金流客服","createdAt":"\(ago(hours: 98))"},
+       {"id":"m53","direction":"in","body":"您好：\\n\\n感謝您的來信。\\n\\n經查詢，貴商店目前有開啟 IP 交易限制，系統只接受白名單內的伺服器 IP 送出交易。\\n請提供貴商店網站伺服器的對外 IP，我們會協助加入白名單；或是您也可以到商店後台的安全設定自行關閉這項限制。\\n\\n如有其他問題，歡迎隨時與我們聯繫。\\n\\n晴空金流 客服中心\\n林小姐\\n客服專線 02-0000-0000\\n<mailto:demo-support@example.com>\\n\\n------------------------------------------------------------\\n本通訊及其所有附件所含之資訊均屬限閱文件，僅供指定之收件人使用，若您並非指定收件人，請勿閱讀、複製、使用或揭露本通訊之任何內容，並請立即通知寄件人並刪除本通訊。\\nThis e-mail and any attachments are confidential and intended solely for the addressee.\\n\\nFrom: 晨麥手作 <demo-shop@example.com>\\nSent: Monday, December 14, 2026 10:12 AM\\nTo: 晴空金流客服 <demo-support@example.com>\\nSubject: 付款頁出現 IP 交易限制\\n\\n您好，我們的商店（晨麥手作）在付款頁一直出現 IP 交易限制的錯誤，客人沒辦法刷卡。想請問要怎麼處理？\\n\\n晨麥手作 Andy","author":"晴空金流客服","createdAt":"\(ago(hours: 97.97))"},
+       {"id":"m54","direction":"out","body":"您好，我們的網站是放在雲端主機，對外 IP 會變動，沒辦法給固定的 IP。請問可以直接幫我們關掉這項限制嗎？\\n\\n晨麥手作 Andy","author":"Andy","createdAt":"\(ago(hours: 73))"},
+       {"id":"m55","direction":"in","body":"您好：\\n\\n關閉 IP 交易限制需要由商店負責人提出申請，請填寫附件的申請表並回傳，我們收到後會在兩個工作天內完成設定。\\n\\n晴空金流 客服中心\\n林小姐\\n客服專線 02-0000-0000\\n\\n------------------------------------------------------------\\n本通訊及其所有附件所含之資訊均屬限閱文件，僅供指定之收件人使用，若您並非指定收件人，請勿閱讀、複製、使用或揭露本通訊之任何內容，並請立即通知寄件人並刪除本通訊。\\nThis e-mail and any attachments are confidential and intended solely for the addressee.\\n\\nFrom: 晨麥手作 <demo-shop@example.com>\\nSent: Wednesday, December 16, 2026 9:40 AM\\nTo: 晴空金流客服 <demo-support@example.com>\\nSubject: RE: 付款頁出現 IP 交易限制\\n\\n您好，我們的網站是放在雲端主機，對外 IP 會變動，沒辦法給固定的 IP。請問可以直接幫我們關掉這項限制嗎？\\n\\n晨麥手作 Andy\\n\\nFrom: 晴空金流客服 <demo-support@example.com>\\nSent: Tuesday, December 15, 2026 2:05 PM\\nTo: 晨麥手作 <demo-shop@example.com>\\nSubject: RE: 付款頁出現 IP 交易限制\\n\\n您好：\\n\\n感謝您的來信。","author":"晴空金流客服","createdAt":"\(ago(hours: 50))","attachments":[{"name":"IP交易限制關閉申請表.pdf"}]}
+      ]},
+     "customer":{"orders":[]}}
+    """ }
+
     private static var conversations: String { """
     {"items":[
      {"id":"c1","at":"\(ago(hours: 0.6))","status":"waiting","attention":true,"tags":["費用報價"],"contact":{"name":"Sarah"},"turns":6,"questions":["想做一個品牌官網，大概的費用與時程？","sarah@example.com，謝謝"],"last":{"role":"user","text":"sarah@example.com，謝謝"}},
@@ -677,6 +692,7 @@ nonisolated enum DemoServer {
     {"threads":[
      {"id":"t1","subject":"訂單什麼時候會出貨？","categoryLabel":"訂單與物流","status":"open","statusLabel":"等回覆","waitingHours":5.2,"messageCount":3,"orderNumber":"CM-24100607","customer":"陳柏宇","lastMessageAt":"\(ago(hours: 5.2))","lastMessage":{"text":"好的謝謝！可以順便加一罐芝麻薄餅嗎？","fromCustomer":true}},
      {"id":"t2","subject":"可以改成超商取貨嗎","categoryLabel":"訂單與物流","status":"open","statusLabel":"等回覆","waitingHours":1.4,"messageCount":1,"customer":"王怡君","lastMessageAt":"\(ago(hours: 1.4))","lastMessage":{"text":"我下午不在家，可以改到 7-11 嗎？","fromCustomer":true}},
+     {"id":"t5","subject":"RE: 付款頁出現 IP 交易限制","categoryLabel":"其他","status":"open","statusLabel":"等回覆","waitingHours":50,"messageCount":5,"customer":"晴空金流客服","lastMessageAt":"\(ago(hours: 50))","lastMessage":{"text":"您好：\\n\\n關閉 IP 交易限制需要由商店負責人提出申請，請填寫附件的申請表並回傳，我們收到後會在兩個工作天內完成設定。\\n\\n晴空金流 客服中心\\n林小姐","fromCustomer":true}},
      {"id":"t3","subject":"發票可以開統編嗎","categoryLabel":"其他","status":"answered","statusLabel":"已回覆","messageCount":2,"customer":"李思妤","lastMessageAt":"\(ago(hours: 46))","lastMessage":{"text":"可以的，結帳時在備註寫統編就好。","fromCustomer":false}},
      {"id":"t4","subject":"禮盒可以附卡片嗎","categoryLabel":"商品","status":"closed","statusLabel":"已結案","messageCount":4,"orderNumber":"CM-24092288","customer":"黃冠廷","lastMessageAt":"\(ago(hours: 220))","lastMessage":{"text":"收到了，卡片很漂亮，謝謝！","fromCustomer":true}}
     ]}
