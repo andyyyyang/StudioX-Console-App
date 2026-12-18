@@ -66,6 +66,12 @@ enum Route: Hashable {
     case member(site: String, id: String)
     /// 平台管理（不屬於任何一個網站）
     case console(ConsolePage)
+    /// 信箱（只放信，像 Mail）
+    case mailbox
+    /// 從信箱打開的一串信（一封一行）
+    case mailThread(site: String, id: String)
+    /// 一封信（自己一頁）
+    case mailMessage(site: String, thread: String, id: String)
 
     var site: String {
         switch self {
@@ -73,7 +79,8 @@ enum Route: Hashable {
         case .order(let s, _), .thread(let s, _), .xenaConversation(let s, _), .inquiry(let s, _), .collection(let s, _), .record(let s, _, _),
              .create(let s, _), .member(let s, _): s
         case .traffic(let s), .searchConsole(let s), .report(let s): s
-        case .console: ""
+        case .mailThread(let s, _), .mailMessage(let s, _, _): s
+        case .console, .mailbox: ""
         }
     }
 }
@@ -279,8 +286,6 @@ final class AppModel {
     /// 示範模式的截圖：-demoTab、-demoRoute 打開指定的畫面
     private func openDemoScreen() {
         let defaults = UserDefaults.standard
-        // -demoMail YES：收件匣、客服信用信箱模式看（每次照參數設，不會留到下一張）
-        defaults.set(defaults.bool(forKey: "demoMail"), forKey: MailMode.key)
         switch defaults.string(forKey: "demoTab") {
         case "sites": goToSites()
         case "orders": tab = .orders
@@ -296,7 +301,9 @@ final class AppModel {
         case "order": open(.order(site: shop, id: "o1"))
         case "member": open(.member(site: shop, id: "u1"))
         case "thread": open(.thread(site: shop, id: "t1"))
-        case "mailthread": open(.thread(site: shop, id: "t5"))
+        case "mailbox": open(.mailbox)
+        case "mailthread": open(.mailThread(site: shop, id: "t5"))
+        case "mailmessage": open(.mailMessage(site: shop, thread: "t5", id: "m55"))
         case "line": open(.xenaConversation(site: shop, id: "yc1"))
         case "products": open(.collection(site: shop, entity: "product"))
         case "shipped": open(.order(site: shop, id: "o3"))
@@ -491,6 +498,17 @@ final class AppModel {
                 inboxPath = []
             } else {
                 inboxPath = [route]
+            }
+        case .mailbox, .mailThread, .mailMessage:
+            tab = .inbox
+            var path: [Route] = []
+            if case .mailMessage(let site, let thread, _) = route { path = [.mailThread(site: site, id: thread)] }
+            if route != .mailbox && !path.contains(route) { path.append(route) }
+            if regular {
+                inboxPicked = .mailbox
+                inboxPath = path
+            } else {
+                inboxPath = [.mailbox] + path
             }
         case .site(let id):
             if regular {

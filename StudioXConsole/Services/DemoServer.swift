@@ -7,10 +7,9 @@ import Foundation
 ///
 /// 其他啟動參數：
 ///   -demoTab sites|orders|inbox|account|search   打開哪個分頁
-///   -demoRoute site|traffic|order|member|thread|mailthread|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話；mailthread：廠商來信，信箱模式看）
+///   -demoRoute site|traffic|order|member|thread|mailbox|mailthread|mailmessage|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話；mailbox：信箱；mailthread、mailmessage：廠商來信的信件清單、其中一封）
 ///   -demoSheet today|chenmai.studiox.tw   首頁卡片打開的 sheet
 ///   -demoLock YES   顯示 Face ID 的鎖定畫面
-///   -demoMail YES   收件匣、客服信用信箱模式看（配 -demoTab inbox、-demoRoute mailthread）
 ///   -demoTools YES   對話頁打開輸入列的「＋」選單（配 -demoRoute line）
 nonisolated enum DemoServer {
     /// 現在是示範模式（歡迎頁按了「先看看示範」，登出就結束）

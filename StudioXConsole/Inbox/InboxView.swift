@@ -280,9 +280,6 @@ struct InboxList: View {
     /// 長按一列的快速動作：網站要確認（危險、要打字）時跳的確認卡、做的是哪一個
     @State private var proposal: Proposal?
     @State private var quickAction: InboxQuickAction?
-    /// 信箱模式：客服信、一般信件照信箱的樣子列（寄件人、主旨、內文開頭、未讀）
-    @AppStorage(MailMode.key) private var mailMode = false
-
     /// 有網站可以從 App 寄新信（網站後台有 send_email）
     private var canCompose: Bool { model.sites.contains { $0.tools.contains("send_email") } }
 
@@ -295,6 +292,25 @@ struct InboxList: View {
         .foregroundStyle(Theme.ink)
         .accessibilityLabel("寫信")
         .keyboardShortcut("n", modifiers: .command)
+    }
+
+    /// 信箱（只放信，像 Mail）：自己一頁，不和對話混在一起
+    private var mailboxButton: some View {
+        Button {
+            if let picked {
+                picked.wrappedValue = .mailbox
+                model.inboxPath = []
+            } else {
+                model.inboxPath.append(.mailbox)
+            }
+        } label: {
+            Image(systemName: "envelope")
+                .font(.system(size: 17, weight: .medium))
+                .frame(width: 28, height: 28)
+                .contentShape(.rect)
+        }
+        .foregroundStyle(Theme.ink)
+        .accessibilityLabel("信箱")
     }
 
     var body: some View {
@@ -310,6 +326,7 @@ struct InboxList: View {
                         // iPad 的分欄沒有導覽列：筆、放大鏡放在大標旁邊
                         if picked != nil {
                             HStack(spacing: 14) {
+                                mailboxButton
                                 if canCompose { composeButton }
                                 SearchToggle(shown: $searching, text: $search)
                             }
@@ -319,16 +336,10 @@ struct InboxList: View {
                         SearchField(text: $search, prompt: "搜尋客人、Email、對話內容", autofocus: true)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
-                    MailModePicker(on: $mailMode)
                 }
                 InboxFeedList(history: history, needsYou: needsYou) { item, waiting in
                     open(item.route) {
-                        let site = model.sites.count > 1 ? model.site(item.site) : nil
-                        if mailMode && item.source == .email {
-                            MailRow(item: item, site: site)
-                        } else {
-                            InboxRow(item: item, waiting: waiting, site: site)
-                        }
+                        InboxRow(item: item, waiting: waiting, site: model.sites.count > 1 ? model.site(item.site) : nil)
                     }
                     .modifier(InboxQuickMenu(actions: item.quickActions(model.site(item.site))) { action in
                         run(action, on: item)
@@ -351,6 +362,7 @@ struct InboxList: View {
         .pageTitle("收件匣")
         .toolbar {
             if picked == nil {
+                ToolbarItem(placement: .topBarTrailing) { mailboxButton }
                 if canCompose {
                     ToolbarItem(placement: .topBarTrailing) { composeButton }
                 }
@@ -363,16 +375,8 @@ struct InboxList: View {
         }
         // 第一次打開才載
         .task {
-            if mailMode && history.selected == .all {
-                await history.select(.email, sites: model.sites)
-                return
-            }
             guard !history.loaded, !history.loading else { return }
             await history.restart(sites: model.sites)
-        }
-        // 切到信箱：只列信（客服信、一般信件）；切回對話：全部
-        .onChange(of: mailMode) { _, on in
-            Task { await history.select(on ? .email : .all, sites: model.sites) }
         }
         // 別的頁面要搜的字（會員頁、搜尋頁）
         .onChange(of: model.inboxSearch, initial: true) { _, q in
@@ -820,8 +824,8 @@ struct SupportThreadView: View {
     @State private var position = ScrollPosition(edge: .bottom)
     /// 正在準備重寄的那一則
     @State private var resendingID: String?
-    /// 信箱模式：一封一封的信（寄件人、收件人、內文；引用的舊信、保密聲明收起來）
-    @AppStorage(MailMode.key) private var mailMode = false
+    /// 從信箱打開：這串信一封一行（點了打開那一封），不是對話泡泡
+    var mail = false
 
     /// 網站有重寄的工具（新版後台）才放「重寄」
     private var canResend: Bool { model.site(site)?.tools.contains("resend_support_email") == true }
@@ -831,15 +835,9 @@ struct SupportThreadView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let d = detail {
                     summary(d)
-                    if mailMode {
-                        MailThreadList(
-                            detail: d,
-                            siteName: model.site(site)?.name ?? site,
-                            canResend: canResend,
-                            resendingID: resendingID,
-                            resend: resend
-                        )
-                        .padding(.top, 14)
+                    if mail {
+                        MailThreadList(detail: d, site: site, threadID: threadID, siteName: model.site(site)?.name ?? site)
+                            .padding(.top, 14)
                     } else {
                     ForEach(Self.rows(d.messages), id: \.message.id) { row in
                         if let at = row.time {
@@ -888,7 +886,7 @@ struct SupportThreadView: View {
             if detail != nil {
                 ChatComposer(
                     text: $draft,
-                    placeholder: drafting ? "Xena 正在寫…" : (mailMode ? "寫回信…" : "回覆客人…"),
+                    placeholder: drafting ? "Xena 正在寫…" : (mail ? "寫回信…" : "回覆客人…"),
                     hint: detail.map { "寄到 \($0.contactEmail)・信末附上你的簽名" },
                     sending: working,
                     draftWithXena: { xenaWrite(polish: false) },
@@ -921,9 +919,6 @@ struct SupportThreadView: View {
                         Button("結案", systemImage: "checkmark.circle") { setStatus("closed") }
                     } else {
                         Button("重新打開", systemImage: "arrow.uturn.backward.circle") { setStatus("open") }
-                    }
-                    Button(mailMode ? "用對話的樣子看" : "用信件的樣子看", systemImage: mailMode ? "bubble.left.and.bubble.right" : "envelope") {
-                        withAnimation(Motion.ease) { mailMode.toggle() }
                     }
                     if let url = detail?.adminURL {
                         Button("在後台打開", systemImage: "arrow.up.right.square") { openURL(url) }
