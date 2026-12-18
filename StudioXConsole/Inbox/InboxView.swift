@@ -83,6 +83,10 @@ struct InboxItem: Identifiable {
     var live = false
     /// 網站給的狀態（ai／waiting／human／closed、open／answered／closed、new／replied／archived）：長按的快速動作看這個
     var state: String?
+    /// 信箱模式用：信的主旨、內文開頭（引用的舊信、保密聲明拿掉）、還沒回／還沒讀
+    var subject: String?
+    var preview: String?
+    var unread = false
 
     /// Xena 的對話；needsYou：放在「要你處理」（狀態說為什麼要你）
     init(_ c: XenaConversationSummary, needsYou: Bool = false) {
@@ -111,6 +115,9 @@ struct InboxItem: Identifiable {
         route = .thread(site: t.site, id: t.id)
         name = t.customer
         text = t.subject
+        subject = t.subject
+        preview = t.lastMessage.map { MailText.preview($0) }
+        unread = t.status == "open"
         since = t.waitingHours.map { Date.now.addingTimeInterval(-$0 * 3600) }
         at = since
         source = .email
@@ -141,6 +148,9 @@ struct InboxItem: Identifiable {
         route = .record(site: m.site, entity: "mailbox", id: m.row.id)
         name = m.row.raw["from"]?.string ?? "寄件人"
         text = m.row.title
+        subject = m.row.title
+        preview = m.row.raw["preview"]?.string.map { MailText.preview($0) }
+        unread = m.row.raw["unread"]?.bool == true
         at = m.row.date
         since = m.row.date
         source = .email
@@ -270,6 +280,8 @@ struct InboxList: View {
     /// 長按一列的快速動作：網站要確認（危險、要打字）時跳的確認卡、做的是哪一個
     @State private var proposal: Proposal?
     @State private var quickAction: InboxQuickAction?
+    /// 信箱模式：客服信、一般信件照信箱的樣子列（寄件人、主旨、內文開頭、未讀）
+    @AppStorage(MailMode.key) private var mailMode = false
 
     /// 有網站可以從 App 寄新信（網站後台有 send_email）
     private var canCompose: Bool { model.sites.contains { $0.tools.contains("send_email") } }
@@ -307,10 +319,16 @@ struct InboxList: View {
                         SearchField(text: $search, prompt: "搜尋客人、Email、對話內容", autofocus: true)
                             .transition(.move(edge: .top).combined(with: .opacity))
                     }
+                    MailModePicker(on: $mailMode)
                 }
                 InboxFeedList(history: history, needsYou: needsYou) { item, waiting in
                     open(item.route) {
-                        InboxRow(item: item, waiting: waiting, site: model.sites.count > 1 ? model.site(item.site) : nil)
+                        let site = model.sites.count > 1 ? model.site(item.site) : nil
+                        if mailMode && item.source == .email {
+                            MailRow(item: item, site: site)
+                        } else {
+                            InboxRow(item: item, waiting: waiting, site: site)
+                        }
                     }
                     .modifier(InboxQuickMenu(actions: item.quickActions(model.site(item.site))) { action in
                         run(action, on: item)
@@ -345,8 +363,16 @@ struct InboxList: View {
         }
         // 第一次打開才載
         .task {
+            if mailMode && history.selected == .all {
+                await history.select(.email, sites: model.sites)
+                return
+            }
             guard !history.loaded, !history.loading else { return }
             await history.restart(sites: model.sites)
+        }
+        // 切到信箱：只列信（客服信、一般信件）；切回對話：全部
+        .onChange(of: mailMode) { _, on in
+            Task { await history.select(on ? .email : .all, sites: model.sites) }
         }
         // 別的頁面要搜的字（會員頁、搜尋頁）
         .onChange(of: model.inboxSearch, initial: true) { _, q in
@@ -794,6 +820,8 @@ struct SupportThreadView: View {
     @State private var position = ScrollPosition(edge: .bottom)
     /// 正在準備重寄的那一則
     @State private var resendingID: String?
+    /// 信箱模式：一封一封的信（寄件人、收件人、內文；引用的舊信、保密聲明收起來）
+    @AppStorage(MailMode.key) private var mailMode = false
 
     /// 網站有重寄的工具（新版後台）才放「重寄」
     private var canResend: Bool { model.site(site)?.tools.contains("resend_support_email") == true }
@@ -803,6 +831,16 @@ struct SupportThreadView: View {
             VStack(alignment: .leading, spacing: 0) {
                 if let d = detail {
                     summary(d)
+                    if mailMode {
+                        MailThreadList(
+                            detail: d,
+                            siteName: model.site(site)?.name ?? site,
+                            canResend: canResend,
+                            resendingID: resendingID,
+                            resend: resend
+                        )
+                        .padding(.top, 14)
+                    } else {
                     ForEach(Self.rows(d.messages), id: \.message.id) { row in
                         if let at = row.time {
                             ChatTimeHeader(date: at)
@@ -815,6 +853,7 @@ struct SupportThreadView: View {
                             resending: resendingID == row.message.id
                         )
                         .padding(.top, row.first ? 10 : 2)
+                    }
                     }
                     if !d.orders.isEmpty { orders(d) }
                 } else if let error {
@@ -849,7 +888,7 @@ struct SupportThreadView: View {
             if detail != nil {
                 ChatComposer(
                     text: $draft,
-                    placeholder: drafting ? "Xena 正在寫…" : "回覆客人…",
+                    placeholder: drafting ? "Xena 正在寫…" : (mailMode ? "寫回信…" : "回覆客人…"),
                     hint: detail.map { "寄到 \($0.contactEmail)・信末附上你的簽名" },
                     sending: working,
                     draftWithXena: { xenaWrite(polish: false) },
@@ -882,6 +921,9 @@ struct SupportThreadView: View {
                         Button("結案", systemImage: "checkmark.circle") { setStatus("closed") }
                     } else {
                         Button("重新打開", systemImage: "arrow.uturn.backward.circle") { setStatus("open") }
+                    }
+                    Button(mailMode ? "用對話的樣子看" : "用信件的樣子看", systemImage: mailMode ? "bubble.left.and.bubble.right" : "envelope") {
+                        withAnimation(Motion.ease) { mailMode.toggle() }
                     }
                     if let url = detail?.adminURL {
                         Button("在後台打開", systemImage: "arrow.up.right.square") { openURL(url) }

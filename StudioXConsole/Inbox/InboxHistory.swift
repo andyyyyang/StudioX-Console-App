@@ -302,6 +302,7 @@ extension InboxItem {
         at = t.at ?? at
         since = at
         if let last = t.lastMessage { text = "\(t.subject)・\(last)" }
+        unread = t.status == "open"
         status = (text: t.statusLabel.isEmpty ? "客服信" : t.statusLabel, tone: t.tone)
     }
 
