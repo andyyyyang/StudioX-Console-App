@@ -824,7 +824,7 @@ struct SupportThreadView: View {
     @State private var position = ScrollPosition(edge: .bottom)
     /// 正在準備重寄的那一則
     @State private var resendingID: String?
-    /// 從信箱打開：這串信一封一行（點了打開那一封），不是對話泡泡
+    /// 從信箱打開：整串信一封一張（舊的收成一行），不是對話泡泡
     var mail = false
 
     /// 網站有重寄的工具（新版後台）才放「重寄」
@@ -836,8 +836,14 @@ struct SupportThreadView: View {
                 if let d = detail {
                     summary(d)
                     if mail {
-                        MailThreadList(detail: d, site: site, threadID: threadID, siteName: model.site(site)?.name ?? site)
-                            .padding(.top, 14)
+                        MailThreadList(
+                            detail: d,
+                            siteName: model.site(site)?.name ?? site,
+                            canResend: canResend,
+                            resendingID: resendingID,
+                            resend: resend
+                        )
+                        .padding(.top, 14)
                     } else {
                     ForEach(Self.rows(d.messages), id: \.message.id) { row in
                         if let at = row.time {

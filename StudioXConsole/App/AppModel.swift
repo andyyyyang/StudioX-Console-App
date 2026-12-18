@@ -68,10 +68,8 @@ enum Route: Hashable {
     case console(ConsolePage)
     /// 信箱（只放信，像 Mail）
     case mailbox
-    /// 從信箱打開的一串信（一封一行）
+    /// 從信箱打開的一串信（整串信，不是對話泡泡）
     case mailThread(site: String, id: String)
-    /// 一封信（自己一頁）
-    case mailMessage(site: String, thread: String, id: String)
 
     var site: String {
         switch self {
@@ -79,7 +77,7 @@ enum Route: Hashable {
         case .order(let s, _), .thread(let s, _), .xenaConversation(let s, _), .inquiry(let s, _), .collection(let s, _), .record(let s, _, _),
              .create(let s, _), .member(let s, _): s
         case .traffic(let s), .searchConsole(let s), .report(let s): s
-        case .mailThread(let s, _), .mailMessage(let s, _, _): s
+        case .mailThread(let s, _): s
         case .console, .mailbox: ""
         }
     }
@@ -303,7 +301,6 @@ final class AppModel {
         case "thread": open(.thread(site: shop, id: "t1"))
         case "mailbox": open(.mailbox)
         case "mailthread": open(.mailThread(site: shop, id: "t5"))
-        case "mailmessage": open(.mailMessage(site: shop, thread: "t5", id: "m55"))
         case "line": open(.xenaConversation(site: shop, id: "yc1"))
         case "products": open(.collection(site: shop, entity: "product"))
         case "shipped": open(.order(site: shop, id: "o3"))
@@ -499,11 +496,9 @@ final class AppModel {
             } else {
                 inboxPath = [route]
             }
-        case .mailbox, .mailThread, .mailMessage:
+        case .mailbox, .mailThread:
             tab = .inbox
-            var path: [Route] = []
-            if case .mailMessage(let site, let thread, _) = route { path = [.mailThread(site: site, id: thread)] }
-            if route != .mailbox && !path.contains(route) { path.append(route) }
+            let path: [Route] = route == .mailbox ? [] : [route]
             if regular {
                 inboxPicked = .mailbox
                 inboxPath = path

@@ -296,7 +296,6 @@ struct RouteView: View {
         case .console(let page): ConsolePageView(page: page)
         case .mailbox: MailboxView()
         case .mailThread(let site, let id): SupportThreadView(site: site, threadID: id, mail: true)
-        case .mailMessage(let site, let thread, let id): MailMessageView(site: site, threadID: thread, messageID: id)
         }
     }
 }

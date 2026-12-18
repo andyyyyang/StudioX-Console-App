@@ -7,7 +7,7 @@ import Foundation
 ///
 /// 其他啟動參數：
 ///   -demoTab sites|orders|inbox|account|search   打開哪個分頁
-///   -demoRoute site|traffic|order|member|thread|mailbox|mailthread|mailmessage|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話；mailbox：信箱；mailthread、mailmessage：廠商來信的信件清單、其中一封）
+///   -demoRoute site|traffic|order|member|thread|mailbox|mailthread|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話；mailbox：信箱；mailthread：信箱打開的廠商來信）
 ///   -demoSheet today|chenmai.studiox.tw   首頁卡片打開的 sheet
 ///   -demoLock YES   顯示 Face ID 的鎖定畫面
 ///   -demoTools YES   對話頁打開輸入列的「＋」選單（配 -demoRoute line）
