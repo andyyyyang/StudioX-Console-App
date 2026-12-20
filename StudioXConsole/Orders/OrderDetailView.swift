@@ -19,6 +19,9 @@ struct OrderDetailView: View {
     /// 出貨之後改物流單號（打錯、換一箱寄）
     @State private var editingTracking = false
     @State private var refunding = false
+    /// 黑貓宅配（經統一金流）：產託運單、叫黑貓收件
+    @State private var makingWaybill = false
+    @State private var callingCat = false
     @State private var working = false
     /// 這個人在這個網站看得到會員、折價券（看不到就不放連結）
     @State private var canOpenMember = true
@@ -93,6 +96,23 @@ struct OrderDetailView: View {
             ShipSheet(editing: detail?.trackingNumber ?? "", propose: { tracking in
                 try await model.api.proposeOrderUpdate(site: site, id: orderID, trackingNumber: tracking ?? "")
             }, onDone: { finished($0) })
+        }
+        .sheet(isPresented: $makingWaybill) {
+            TcatWaybillSheet { args in
+                Task {
+                    // 先讓這張表單收起來，網站的確認卡片才出得來
+                    try? await Task.sleep(for: .milliseconds(450))
+                    await propose { try await model.api.propose("tcat_waybill", site: site, args.merging(["order": .string(orderID)]) { a, _ in a }) }
+                }
+            }
+        }
+        .sheet(isPresented: $callingCat) {
+            TcatCallSheet { args in
+                Task {
+                    try? await Task.sleep(for: .milliseconds(450))
+                    await propose { try await model.api.propose("tcat_call_pickup", site: site, args) }
+                }
+            }
         }
         .sheet(isPresented: $refunding) {
             RefundSheet(totalCents: (detail?.totalCents ?? 0) - (detail?.refundCents ?? 0),
@@ -191,6 +211,17 @@ struct OrderDetailView: View {
                     .buttonStyle(.brand(.primary, size: .lg, fullWidth: true, arrow: true))
                     Button { editingTracking = true } label: { Text(d.trackingNumber == nil ? "補上物流單號" : "改物流單號") }
                         .buttonStyle(.brand(.ghost, size: .md, fullWidth: true))
+                }
+                // 黑貓宅配（經統一金流）：網站有這兩個工具才出現
+                if (status == .paid || status == .shipped) && d.isHomeDelivery {
+                    if d.waybillURL == nil && s?.tools.contains("tcat_waybill") == true {
+                        Button { makingWaybill = true } label: { Text("產生黑貓託運單") }
+                            .buttonStyle(.brand(.ghost, size: .md, fullWidth: true))
+                    }
+                    if s?.tools.contains("tcat_call_pickup") == true {
+                        Button { callingCat = true } label: { Text("叫黑貓收件") }
+                            .buttonStyle(.brand(.ghost, size: .md, fullWidth: true))
+                    }
                 }
                 if canConfirmTransfer {
                     VStack(alignment: .leading, spacing: 8) {
@@ -433,6 +464,10 @@ struct OrderDetailView: View {
                 if let waybill = d.waybillURL {
                     Button { openURL(waybill) } label: { infoRow("託運單", "打開 PDF", link: true) }
                         .buttonStyle(.row)
+                    ShareLink(item: waybill, subject: Text("黑貓託運單 #\(d.summary.number)")) {
+                        infoRow("", "分享託運單", link: true)
+                    }
+                    .buttonStyle(.row)
                 }
                 if let invoice = d.invoiceNumber { infoRow("發票號碼", invoice) }
                 if let text = d.invoiceText { infoRow("發票", text) }

@@ -348,6 +348,8 @@ struct OrderDetail {
     var email: String?
     var address: String
     var shippingMethod: String
+    /// 宅配（黑貓）：才有「產生黑貓託運單」「叫黑貓收件」
+    var isHomeDelivery: Bool = false
     var paymentLabel: String
     var note: String?
     var invoiceNumber: String?
@@ -400,6 +402,7 @@ struct OrderDetail {
             address = o["shippingAddress"]?.string ?? ""
         }
         shippingMethod = OrderDetail.shippingLabel(o["shippingMethod"]?.string ?? "")
+        isHomeDelivery = (o["shippingMethod"]?.string ?? "").hasPrefix("home")
         paymentLabel = OrderDetail.paymentLabel(o["paymentProvider"]?.string ?? "")
         let rawNote = o["note"]?.string ?? ""
         note = rawNote.isEmpty ? nil : rawNote
