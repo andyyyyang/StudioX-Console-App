@@ -6,7 +6,7 @@ import VisionKit
 
 // MARK: - 回信附檔（客服信、信箱的信）
 //
-// 輸入列左邊的迴紋針：照片、拍照、掃描文件（掃成一份 PDF，蓋好章的申請書就這樣回）、檔案。
+// 輸入列左邊的＋：照片、拍照、掃描文件（掃成一份 PDF，蓋好章的申請書就這樣回）、檔案。
 // 選好的排在輸入框上面一排，可以點掉；按送出時跟回信一起交給網站的 reply_support（attachments：檔名＋base64），
 // 網站寄出去是真正的郵件附件。網站一封最多 6 個、一個 15 MB；整封的檔案加起來壓在 10 MB 內，傳得比較穩。
 
@@ -131,7 +131,7 @@ struct MailAttachTray: View {
     }
 }
 
-/// 輸入列左邊的迴紋針：選一種附檔的方式（Xena 擬回覆、潤飾也放在這裡，原本的星星按鈕位置給了迴紋針）
+/// 輸入列左邊的＋：選一種附檔的方式（Xena 擬回覆、潤飾也放在這裡，原本的星星按鈕位置給了＋）
 struct MailAttachMenu: ViewModifier {
     @Binding var isPresented: Bool
     @Binding var files: [MailAttachment]
