@@ -471,6 +471,13 @@ struct OrderDetailView: View {
                         infoRow("貨態", logistics + (d.logisticsUpdatedAt.map { "・\($0.shortText)" } ?? ""))
                     }
                 }
+                // 取消、退款後統一金流不能作廢託運單：提醒自己聯絡黑貓
+                if d.summary.status == .cancelled && d.waybillURL != nil {
+                    Text("訂單已取消，但黑貓託運單已經產生：請聯絡黑貓取消收件")
+                        .textRole(.xs)
+                        .foregroundStyle(Theme.dangerFG)
+                        .padding(.bottom, 8)
+                }
                 if let waybill = d.waybillURL {
                     // 在 App 裡打開（Quick Look：可以列印、存到檔案），不跳到瀏覽器
                     RemoteFileButton(url: waybill, name: "黑貓託運單-\(d.summary.number).pdf", mime: "application/pdf", site: site) { opening in
