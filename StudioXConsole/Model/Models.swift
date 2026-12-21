@@ -358,6 +358,9 @@ struct OrderDetail {
     var trackingNumber: String?
     /// 統一金流的物流序號：客人付款時一併建立的黑貓宅配單。黑貓單號（trackingNumber）要產生託運單後才會回來
     var logisticsTradeNo: String?
+    /// 統一金流的請款（關帳）狀態，信用卡單才有：例如「未關帳（請款申請中）」，和退款會怎麼走
+    var payuniCloseLabel: String?
+    var payuniRefundHint: String?
     /// 貨態（黑貓的「順利送達」或 PAYUNi 的代碼）與更新時間
     var logisticsStatus: String?
     var logisticsUpdatedAt: Date?
@@ -417,6 +420,10 @@ struct OrderDetail {
         cvsPaymentNo = o["cvsPaymentNo"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         refundNote = o["refundNote"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         waybillURL = o["waybillPdfUrl"]?.string.flatMap(URL.init(string:))
+        if let p = json["payuni"], !p.isNull {
+            payuniCloseLabel = p["closeLabel"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+            payuniRefundHint = p["refundHint"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+        }
         trackURL = json["trackUrl"]?.string.flatMap(URL.init(string:))
         packingSlipURL = json["packingSlipUrl"]?.string.flatMap(URL.init(string:))
         adminURL = json["adminUrl"]?.string.flatMap(URL.init(string:))

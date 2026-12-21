@@ -445,6 +445,15 @@ struct OrderDetailView: View {
             Eyebrow("付款・物流・發票")
             RuledList(color: Theme.hair) {
                 infoRow("付款", d.paymentLabel + (d.summary.paidAt.map { "・\($0.shortText) 付款" } ?? ""))
+                if let close = d.payuniCloseLabel {
+                    infoRow("關帳", close)
+                    if let hint = d.payuniRefundHint {
+                        Text(hint)
+                            .textRole(.xs)
+                            .foregroundStyle(Theme.muted)
+                            .padding(.bottom, 8)
+                    }
+                }
                 if let b = d.bankTransfer {
                     VStack(alignment: .leading, spacing: 4) {
                         infoRow("客人回報", "\(b.name ?? "—")・後五碼 \(b.last5 ?? "—")")
