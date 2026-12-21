@@ -454,6 +454,16 @@ struct OrderDetailView: View {
                             .padding(.bottom, 8)
                     }
                 }
+                // 黑貓宅配單（客人付款時一併建立）：黑貓單號要按「產生黑貓託運單」之後才會回來
+                if d.isHomeDelivery, let shipNo = d.logisticsTradeNo {
+                    infoRow("黑貓宅配單", shipNo)
+                    if d.trackingNumber == nil {
+                        Text("黑貓單號要產生託運單後才會出現")
+                            .textRole(.xs)
+                            .foregroundStyle(Theme.muted)
+                            .padding(.bottom, 8)
+                    }
+                }
                 // 有配送進度時單號、貨態在上面的「配送進度」
                 if d.shipment == nil {
                     if let tracking = d.trackingNumber { infoRow("物流單號", tracking) }

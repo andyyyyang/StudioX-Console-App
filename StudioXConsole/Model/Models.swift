@@ -356,6 +356,8 @@ struct OrderDetail {
     /// 發票：個人（載具）／公司（統編、抬頭）／捐贈（愛心碼）
     var invoiceText: String?
     var trackingNumber: String?
+    /// 統一金流的物流序號：客人付款時一併建立的黑貓宅配單。黑貓單號（trackingNumber）要產生託運單後才會回來
+    var logisticsTradeNo: String?
     /// 貨態（黑貓的「順利送達」或 PAYUNi 的代碼）與更新時間
     var logisticsStatus: String?
     var logisticsUpdatedAt: Date?
@@ -409,6 +411,7 @@ struct OrderDetail {
         invoiceNumber = o["invoiceNumber"]?.string
         invoiceText = OrderDetail.invoiceText(o)
         trackingNumber = o["trackingNumber"]?.string.flatMap { $0.isEmpty ? nil : $0 }
+        logisticsTradeNo = o["logisticsTradeNo"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         logisticsStatus = o["logisticsStatus"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         logisticsUpdatedAt = o["logisticsStatusUpdatedAt"]?.date
         cvsPaymentNo = o["cvsPaymentNo"]?.string.flatMap { $0.isEmpty ? nil : $0 }
