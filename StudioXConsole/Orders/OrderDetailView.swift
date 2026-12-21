@@ -462,8 +462,11 @@ struct OrderDetailView: View {
                     }
                 }
                 if let waybill = d.waybillURL {
-                    Button { openURL(waybill) } label: { infoRow("託運單", "打開 PDF", link: true) }
-                        .buttonStyle(.row)
+                    // 在 App 裡打開（Quick Look：可以列印、存到檔案），不跳到瀏覽器
+                    RemoteFileButton(url: waybill, name: "黑貓託運單-\(d.summary.number).pdf", mime: "application/pdf", site: site) { opening in
+                        infoRow("託運單", opening ? "打開中…" : "打開 PDF", link: true)
+                    }
+                    .buttonStyle(.row)
                     ShareLink(item: waybill, subject: Text("黑貓託運單 #\(d.summary.number)")) {
                         infoRow("", "分享託運單", link: true)
                     }

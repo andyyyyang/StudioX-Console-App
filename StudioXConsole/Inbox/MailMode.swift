@@ -3,11 +3,13 @@ import UIKit
 
 // MARK: - 信箱
 //
-// 收件匣右上角的信封打開「信箱」：自己一頁，只放信（客服信、信箱裡還沒分的信），
+// 收件匣右上角的信封打開「信箱」：自己一頁，只放一般信件——廠商、金流商寄來的、我們寄給他們的
+// （網站標 kind:"mail" 的客服信、信箱裡還沒分的信）。客人的客服信是網站客服，在收件匣，不在這裡。
 // 一列寫寄件人、主旨、開頭兩行、時間，還沒回的粗體加圓點（像 Mail）。
 // 點一串信是整串信（不是對話泡泡）：一封一張，寄件人、收件人、時間、全文；舊的收成一行、最新的一封打開。
 // 對方信裡引用的舊信、Outlook 的「From: … Sent: …」、公司的保密聲明先收起來（點了才展開），
-// 同一封信重複收到的只放一封。收件匣本身照舊（對話泡泡），兩邊不混在同一頁；iPad 的信箱開在右邊那一欄。
+// 同一封信重複收到的只放一封。附件點了在 App 裡打開（Attachments.swift），回信可以附照片、掃描、檔案。
+// 收件匣本身照舊（對話泡泡），兩邊不混在同一頁；iPad 的信箱開在右邊那一欄。
 
 // MARK: - 把一封信拆成：正文、聲明、引用的舊信
 
@@ -182,7 +184,7 @@ struct MailEntry: Identifiable {
             if let last = out.last,
                last.message.fromCustomer == m.fromCustomer,
                last.text.body == text.body,
-               last.message.attachments == m.attachments,
+               last.message.attachments.map(\.name) == m.attachments.map(\.name),
                abs((m.at ?? .distantPast).timeIntervalSince(last.message.at ?? .distantPast)) < 15 * 60 {
                 out[out.count - 1].copies += 1
                 continue
@@ -217,6 +219,7 @@ struct MailThreadList: View {
                 let defaultOpen = i == entries.count - 1 || (entry.message.emailError?.isEmpty == false)
                 MailMessageCard(
                     entry: entry,
+                    site: detail.summary.site,
                     sender: sender(entry.message),
                     recipient: recipient(entry.message),
                     expanded: defaultOpen != toggled.contains(entry.id),
@@ -260,6 +263,7 @@ struct MailThreadList: View {
 /// 一封信：上面寄件人、收件人、時間；打開時是全文，引用的舊信、聲明各自收起來；收起來時是一行開頭
 struct MailMessageCard: View {
     let entry: MailEntry
+    let site: String
     let sender: (name: String, detail: String?)
     let recipient: String
     let expanded: Bool
@@ -357,13 +361,8 @@ struct MailMessageCard: View {
         }
         if !entry.message.attachments.isEmpty {
             FlowLayout(spacing: 6) {
-                ForEach(entry.message.attachments, id: \.self) { name in
-                    Label(name, systemImage: "paperclip")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(Theme.ink2)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Theme.soft, in: .rect(cornerRadius: Metric.radiusSm))
+                ForEach(entry.message.attachments) { file in
+                    AttachmentChip(file: file, site: site)
                 }
             }
         }
@@ -447,7 +446,7 @@ struct MailboxView: View {
         .refreshable { await history?.restart(sites: model.sites, channel: .email) }
         .task {
             guard history == nil else { return }
-            let h = InboxHistory(api: model.api)
+            let h = InboxHistory(api: model.api, mailbox: true)
             history = h
             await h.restart(sites: model.sites, channel: .email)
         }
@@ -474,7 +473,7 @@ struct MailboxView: View {
             if history.loading && history.items.isEmpty {
                 SkeletonRows(rows: 6)
             } else if items.isEmpty && !history.hasMore {
-                EmptyState(title: "信箱是空的", message: "客人、廠商寄來的信會放在這裡。")
+                EmptyState(title: "信箱是空的", message: "廠商、金流商寄來的信，和寄給他們的信會放在這裡；客人的客服信在收件匣。")
             } else {
                 RuledList {
                     ForEach(items) { item in

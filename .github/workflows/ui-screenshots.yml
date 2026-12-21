@@ -108,6 +108,8 @@ jobs:
             "inbox|-demo -demoTab inbox"
             "mailbox|-demo -demoRoute mailbox"
             "mailthread|-demo -demoRoute mailthread"
+            "mailattach|-demo -demoRoute mailthread -demoAttach YES|9"
+            "attachment|-demo -demoRoute mailthread -demoOpenAttachment YES|10"
             "order-progress|-demo -demoRoute shipped"
             "linepush|-demo -demoRoute linepush"
             "promotion|-demo -demoRoute linepush -demoScroll compose|10"

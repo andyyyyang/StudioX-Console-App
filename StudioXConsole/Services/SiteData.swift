@@ -251,9 +251,11 @@ extension ConsoleAPI {
     }
 
     /// 回客服信（寄信給客人；close：回完順便結案）
-    func proposeReply(site: String, threadID: String, body: String, close: Bool) async throws -> WriteOutcome {
+    /// attachments：一起寄出的檔案（網站寄出去是真正的郵件附件）
+    func proposeReply(site: String, threadID: String, body: String, close: Bool, attachments: [MailAttachment] = []) async throws -> WriteOutcome {
         var reply: [String: JSONValue] = ["id": .string(threadID), "body": .string(body)]
         if close { reply["close"] = true }
+        if !attachments.isEmpty { reply["attachments"] = .array(attachments.map(\.json)) }
         return try await propose("reply_support", site: site, ["replies": [.object(reply)]])
     }
 

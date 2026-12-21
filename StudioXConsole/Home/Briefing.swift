@@ -13,6 +13,8 @@ final class Briefing {
     private(set) var ops: [String: OpsReport] = [:]
     private(set) var toShip: [String: [OrderSummary]] = [:]
     private(set) var awaiting: [SupportThreadSummary] = []
+    /// 一般信件（廠商、金流商）在等我們回：放信箱，不算進收件匣
+    private(set) var mailAwaiting: [SupportThreadSummary] = []
     /// 等專人、專人接手中的 Xena 對話
     private(set) var handoffs: [XenaConversationSummary] = []
     /// Xena 正在回答的對話（24 小時內有動靜的）
@@ -46,6 +48,7 @@ final class Briefing {
         ops = [:]
         toShip = [:]
         awaiting = []
+        mailAwaiting = []
         handoffs = []
         live = []
         inquiries = []
@@ -112,7 +115,9 @@ final class Briefing {
         let results = Array(collected.values)
         ops = Dictionary(results.compactMap { r in r.ops.map { (r.site, $0) } }, uniquingKeysWith: { first, _ in first })
         toShip = Dictionary(results.map { ($0.site, $0.toShip) }, uniquingKeysWith: { first, _ in first })
-        awaiting = results.flatMap(\.awaiting).sorted { ($0.waitingHours ?? 0) > ($1.waitingHours ?? 0) }
+        let threads = results.flatMap(\.awaiting).sorted { ($0.waitingHours ?? 0) > ($1.waitingHours ?? 0) }
+        awaiting = threads.filter { !$0.isMail }
+        mailAwaiting = threads.filter(\.isMail)
         handoffs = results.flatMap(\.handoffs).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
         live = results.flatMap(\.live).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
         inquiries = results.flatMap(\.inquiries).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }

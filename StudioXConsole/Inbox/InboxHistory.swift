@@ -71,7 +71,14 @@ final class InboxHistory {
     /// 同時拿好幾頁的時候先收在這裡
     @ObservationIgnored private var batch: [InboxItem] = []
 
-    init(api: ConsoleAPI) { self.api = api }
+    /// 信箱（MailboxView）：只放一般信件（廠商、金流商的信、我們寄出去的信、信箱裡還沒分的信）。
+    /// 不是信箱（收件匣）：網站客服（官網、LINE、客人的客服信、詢問），一般信件不放
+    let mailbox: Bool
+
+    init(api: ConsoleAPI, mailbox: Bool = false) {
+        self.api = api
+        self.mailbox = mailbox
+    }
 
     /// 可以放出來的：還有更早沒載入的那幾種，各自載到的最舊一筆裡最新的那個，比它舊的先不放
     var shown: [InboxItem] {
@@ -140,10 +147,15 @@ final class InboxHistory {
         feeds = pool.flatMap { site -> [Feed] in
             var f: [Feed] = []
             let canList = site.tools.contains("list")
+            // 信箱：只有客服信裡的一般信件、信箱裡還沒分的信
+            if mailbox {
+                if site.hasSupport { f.append(Feed(site: site.id, kind: .thread)) }
+                if site.hasSupport, !searching { f.append(Feed(site: site.id, kind: .mail)) }
+                return f
+            }
             if canList, wants(.xena) { f.append(Feed(site: site.id, kind: .xena)) }
             if site.hasSupport, wants(.thread) { f.append(Feed(site: site.id, kind: .thread)) }
-            // 還沒分的信：搜尋時不放（信箱的清單不認得關鍵字）
-            if site.hasSupport, wants(.mail), !searching { f.append(Feed(site: site.id, kind: .mail)) }
+            // 信箱裡還沒分的信是一般信件，在信箱那一頁，收件匣不放
             if canList, wants(.inquiry) { f.append(Feed(site: site.id, kind: .inquiry)) }
             return f
         }
@@ -217,6 +229,8 @@ final class InboxHistory {
         let q = query.isEmpty ? nil : query
         do {
             var rows: [InboxItem]
+            /// 這一頁要放出來的（客服信分收件匣、信箱；其他的全放）
+            var kept: (InboxItem) -> Bool = { _ in true }
             let next: String?
             let paged: Bool
             switch feed.kind {
@@ -236,6 +250,9 @@ final class InboxHistory {
             case .thread:
                 let page = try await api.supportThreadPage(site: feed.site, query: q, before: before)
                 rows = page.items.map { InboxItem(history: $0) }
+                // 一般信件只在信箱、網站客服只在收件匣（篩掉的那些照樣算進翻頁，見下面）
+                let keep = Set(page.items.filter { $0.isMail == mailbox }.map { InboxItem(history: $0).id })
+                kept = { keep.contains($0.id) }
                 next = page.next
                 paged = page.paged
             case .mail:
@@ -262,7 +279,7 @@ final class InboxHistory {
                 feeds[i].done = next == nil || rows.isEmpty
                 if let oldest = rows.compactMap(\.at).min() { feeds[i].oldest = oldest }
             }
-            return rows
+            return rows.filter(kept)
         } catch {
             guard round == generation, i < feeds.count else { return nil }
             // 重拿第一頁失敗：清單照舊，下一分鐘再試
@@ -392,7 +409,7 @@ struct InboxFeedList<Row: View>: View {
     private var channels: [InboxHistory.Channel] {
         var c: [InboxHistory.Channel] = [.all, .needsYou]
         if history.kinds.contains(.xena) || history.channel == .web || history.channel == .line { c += [.web, .line] }
-        if history.kinds.contains(.thread) || history.kinds.contains(.mail) || history.channel == .email { c.append(.email) }
+        if history.kinds.contains(.thread) || history.channel == .email { c.append(.email) }
         if history.kinds.contains(.inquiry) || history.channel == .form { c.append(.form) }
         return c
     }

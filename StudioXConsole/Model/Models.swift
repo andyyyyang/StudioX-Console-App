@@ -491,10 +491,14 @@ struct SupportThreadSummary: Identifiable, Hashable {
     var at: Date?
     /// 最後一封的開頭（客人寫的照原樣，我們寫的前面標「我們：」）
     var lastMessage: String?
+    /// 一般信件（我們先寄給廠商、金流商的那種；網站標 kind:"mail"）：只放信箱，不放收件匣。
+    /// 舊版網站沒標就當網站客服
+    var isMail: Bool
 
     init(site: String, _ json: JSONValue) {
         id = json["id"]?.string ?? UUID().uuidString
         self.site = site
+        isMail = json["kind"]?.string == "mail"
         at = json["lastMessageAt"]?.date ?? json["lastMessage"]?["at"]?.date ?? json["createdAt"]?.date
         if let last = json["lastMessage"], let text = last["text"]?.string, !text.isEmpty {
             lastMessage = last["fromCustomer"]?.bool == false ? "我們：\(text)" : text
@@ -525,8 +529,27 @@ struct SupportMessage: Identifiable {
     var body: String
     var author: String
     var at: Date?
-    var attachments: [String]
+    var attachments: [MailFile]
     var emailError: String?
+}
+
+/// 信裡的一個附件：點了在 App 裡打開（見 AttachmentPreview）
+struct MailFile: Hashable, Identifiable {
+    var name: String
+    var url: URL?
+    var mime: String
+    var size: Int
+    /// 網站的 get support_attachment 用：「訊息 id:第幾個」（直接下載不到時改從網站拿）
+    var ref: String?
+
+    var id: String { ref ?? url?.absoluteString ?? name }
+    var isImage: Bool { mime.hasPrefix("image/") }
+    var icon: String {
+        if isImage { return "photo" }
+        if mime == "application/pdf" { return "doc.richtext" }
+        if mime.contains("sheet") || mime.contains("excel") || name.lowercased().hasSuffix(".xlsx") || name.lowercased().hasSuffix(".xls") { return "tablecells" }
+        return "doc"
+    }
 }
 
 struct CustomerOrder: Identifiable {
@@ -558,7 +581,16 @@ struct SupportThreadDetail {
                 body: m["body"]?.string ?? "",
                 author: m["author"]?.string ?? "",
                 at: m["createdAt"]?.date,
-                attachments: (m["attachments"]?.array ?? []).compactMap { $0["name"]?.string },
+                attachments: (m["attachments"]?.array ?? []).enumerated().compactMap { k, a in
+                    guard let name = a["name"]?.string else { return nil }
+                    return MailFile(
+                        name: name,
+                        url: a["url"]?.string.flatMap(URL.init(string:)),
+                        mime: a["mime"]?.string ?? "",
+                        size: a["size"]?.int ?? 0,
+                        ref: m["id"]?.string.map { "\($0):\(k)" }
+                    )
+                },
                 emailError: m["emailError"]?.string
             )
         }

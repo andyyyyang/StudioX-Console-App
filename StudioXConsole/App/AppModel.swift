@@ -268,6 +268,11 @@ final class AppModel {
     }
 
     /// 收件匣的數字（客人在等回覆＋需要專人看的 Xena 對話＋新的詢問）：專人已經回過、客人還沒再說話的不算
+    /// 信箱的數字（一般信件在等回＋還沒讀的信）：收件匣右上角的信封上
+    var mailboxCount: Int {
+        briefing.mailAwaiting.count + briefing.mail.filter { $0.row.raw["unread"]?.bool == true }.count
+    }
+
     var inboxCount: Int {
         briefing.awaiting.count + briefing.handoffs.filter(\.attention).count + briefing.live.filter(\.attention).count + briefing.inquiries.count
     }

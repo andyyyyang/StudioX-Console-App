@@ -307,10 +307,19 @@ struct InboxList: View {
             Image(systemName: "envelope")
                 .font(.system(size: 17, weight: .medium))
                 .frame(width: 28, height: 28)
+                .overlay(alignment: .topTrailing) {
+                    // 一般信件在等回、還沒讀的信：信封上一個小圓點（數字在信箱那一頁）
+                    if model.mailboxCount > 0 {
+                        Circle()
+                            .fill(Theme.accent)
+                            .frame(width: 8, height: 8)
+                            .offset(x: 1, y: 2)
+                    }
+                }
                 .contentShape(.rect)
         }
         .foregroundStyle(Theme.ink)
-        .accessibilityLabel("信箱")
+        .accessibilityLabel(model.mailboxCount > 0 ? "信箱，\(model.mailboxCount) 封要看" : "信箱")
     }
 
     var body: some View {
@@ -826,6 +835,9 @@ struct SupportThreadView: View {
     @State private var resendingID: String?
     /// 從信箱打開：整串信一封一張（舊的收成一行），不是對話泡泡
     var mail = false
+    /// 回信附的檔案（照片、掃描的 PDF、檔案）
+    @State private var files: [MailAttachment] = []
+    @State private var attaching = false
 
     /// 網站有重寄的工具（新版後台）才放「重寄」
     private var canResend: Bool { model.site(site)?.tools.contains("resend_support_email") == true }
@@ -852,7 +864,7 @@ struct SupportThreadView: View {
                                 .padding(.bottom, 4)
                         }
                         MessageBubble(
-                            message: row.message, first: row.first, last: row.last,
+                            message: row.message, site: site, first: row.first, last: row.last,
                             resend: canResend && !row.message.fromCustomer ? { resend(row.message) } : nil,
                             resending: resendingID == row.message.id
                         )
@@ -893,12 +905,16 @@ struct SupportThreadView: View {
                 ChatComposer(
                     text: $draft,
                     placeholder: drafting ? "Xena 正在寫…" : (mail ? "寫回信…" : "回覆客人…"),
-                    hint: detail.map { "寄到 \($0.contactEmail)・信末附上你的簽名" },
+                    hint: detail.map { d in
+                        "寄到 \(d.contactEmail)・信末附上你的簽名" + (files.isEmpty ? "" : "・附 \(files.count) 個檔案")
+                    },
                     sending: working,
                     draftWithXena: { xenaWrite(polish: false) },
+                    plus: { attaching = true },
                     sendBlocked: drafting,
                     send: send
                 ) {
+                    MailAttachTray(files: $files)
                     if !draft.isEmpty {
                         Toggle(isOn: $closeAfter) {
                             Text("寄出後結案").textRole(.xs).foregroundStyle(Theme.muted)
@@ -932,7 +948,24 @@ struct SupportThreadView: View {
                 } label: { HeroIcon("ellipsis-horizontal") }
             }
         }
-        .task { await load() }
+        .modifier(MailAttachMenu(
+            isPresented: $attaching,
+            files: $files,
+            hasDraft: !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            xena: { xenaWrite(polish: $0) }
+        ))
+        .task {
+            await load()
+            // UI 截圖：輸入列先附上一份掃描的申請書、打好一段回信（-demoAttach YES）
+            if DemoServer.enabled, UserDefaults.standard.bool(forKey: "demoAttach"), files.isEmpty {
+                let page = UIGraphicsImageRenderer(size: CGSize(width: 850, height: 1100)).image { ctx in
+                    UIColor.white.setFill()
+                    ctx.fill(CGRect(x: 0, y: 0, width: 850, height: 1100))
+                }
+                if let scan = MailAttach.pdf(from: [page], name: "IP交易限制關閉申請表-用印.pdf") { files = [scan] }
+                draft = "您好，附件是用印完成的申請表，再麻煩協助關閉 IP 交易限制，謝謝。"
+            }
+        }
         .confirmSheet($proposal, siteName: { model.site($0)?.name ?? $0 }) { result in
             announce(result)
             Task {
@@ -990,7 +1023,8 @@ struct SupportThreadView: View {
     private func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !working else { return }
-        Task { await propose(tap: true) { try await model.api.proposeReply(site: site, threadID: threadID, body: text, close: closeAfter) } }
+        let attachments = files
+        Task { await propose(tap: true) { try await model.api.proposeReply(site: site, threadID: threadID, body: text, close: closeAfter, attachments: attachments) } }
     }
 
     /// 結案、重新打開：改得回來，按了就做
@@ -1032,6 +1066,7 @@ struct SupportThreadView: View {
         if sent != nil {
             draft = ""
             closeAfter = false
+            files = []
         }
     }
 
@@ -1125,6 +1160,7 @@ struct SupportThreadView: View {
 /// 客服信的一則（iMessage）：客人在左（灰）、我們在右（品牌橘白字）；組的最後一個有小尾巴，我們這邊寫是誰回的
 private struct MessageBubble: View {
     let message: SupportMessage
+    let site: String
     var first = true
     var last = true
     /// 信沒寄出時的「重寄」；nil＝不放
@@ -1150,11 +1186,9 @@ private struct MessageBubble: View {
                     if let at = message.at { Text("\(at.dayTitle) \(at.clockText)") }
                 }
             }
-            ForEach(message.attachments, id: \.self) { name in
-                Label(name, systemImage: "paperclip")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(Theme.muted)
-                    .padding(.horizontal, 8)
+            ForEach(message.attachments) { file in
+                AttachmentChip(file: file, site: site, compact: true)
+                    .padding(.horizontal, 4)
             }
             if let error = message.emailError, !error.isEmpty {
                 Label("信沒寄出：\(error)", systemImage: "exclamationmark.triangle.fill")
