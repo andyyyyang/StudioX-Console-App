@@ -1354,7 +1354,13 @@ struct OpsReport {
     var rangeLabel: String
     var createdTotal: Int
     var paidCount: Int
+    /// 淨收款：付款金額扣掉之後退掉的（網站算好的）
     var revenueCents: Int
+    /// 這段期間付款、後來退掉的金額
+    var refundedCents: Int
+    /// 這段期間發生的退款（不管當初哪天付款）
+    var refundCount: Int
+    var refundTotalCents: Int
     var awaitingPayment: Int
     var paidButUnfulfilled: Int
     var notificationsOverdue: Int
@@ -1369,6 +1375,9 @@ struct OpsReport {
         createdTotal = json["created"]?["total"]?.int ?? 0
         paidCount = json["paid"]?["count"]?.int ?? 0
         revenueCents = json["paid"]?["revenueCents"]?.int ?? 0
+        refundedCents = json["paid"]?["refundedCents"]?.int ?? 0
+        refundCount = json["refunds"]?["count"]?.int ?? 0
+        refundTotalCents = json["refunds"]?["cents"]?.int ?? 0
         awaitingPayment = json["awaitingPayment"]?.int ?? 0
         paidButUnfulfilled = json["paidButUnfulfilled"]?.int ?? 0
         notificationsOverdue = json["notificationsOverdue"]?.int ?? 0

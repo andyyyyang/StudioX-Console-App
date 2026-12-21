@@ -125,6 +125,20 @@ struct OpsReportView: View {
                 Stat(value: Double(ops.createdTotal), label: "新訂單")
                 Stat(value: ops.paidCount > 0 ? Double(ops.revenueCents) / 100 / Double(ops.paidCount) : 0, label: "平均客單", format: { "NT$" + Int($0.rounded()).formatted() }, compact: { ntdShort(cents: Int(($0 * 100).rounded())) })
             }
+            // 收款已經扣掉退款；有退款就把金額寫出來，對得上統一金流
+            if ops.refundedCents > 0 || ops.refundCount > 0 {
+                VStack(alignment: .leading, spacing: 4) {
+                    if ops.refundedCents > 0 {
+                        Text("收款已扣掉退款 NT$\((ops.refundedCents / 100).formatted())")
+                    }
+                    if ops.refundCount > 0 {
+                        Text("這段期間退款 \(ops.refundCount) 筆，共 NT$\((ops.refundTotalCents / 100).formatted())")
+                    }
+                }
+                .textRole(.xs)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            }
             // 新訂單現在是什麼狀態
             let byStatus = (r["created"]?["byStatus"]?.array ?? []).compactMap { s -> (OrderStatus, Int)? in
                 guard let raw = s["status"]?.string, let n = s["count"]?.int, n > 0 else { return nil }
