@@ -6,7 +6,7 @@ import SwiftUI
 
 /// console 的網址與 App 的 OAuth client（studiox-cms 的 src/lib/oauth.ts 的 APP_CLIENT_ID）
 enum ConsoleConfig {
-    static let baseURL = URL(string: "https://console.studiox.tw")!
+    static let baseURL = URL(string: TestDrive.fake ? "http://127.0.0.1:8787" : "https://console.studiox.tw")!
     static let clientID = "studiox-app"
     static let callbackScheme = "studiox-console"
     static let redirectURI = "studiox-console://oauth"

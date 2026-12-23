@@ -1,0 +1,45 @@
+# 只在測試分支：問 Xena 問到一半離開 App：配假的 console 測（示範資料），結果提交回測試分支
+name: 離開 App 測試
+on:
+  push:
+    branches: [claude/xena-leave-test]
+permissions:
+  contents: write
+concurrency:
+  group: xena-leave
+  cancel-in-progress: true
+jobs:
+  shots:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        g: [a, b, c]
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 1}
+      - name: 編譯
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET="$SDK" 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: 測
+        run: |
+          A=build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" $A/Info.plist || true
+          node --version; node ci/leave/console.mjs > /tmp/console.log 2>&1 &
+          sleep 2; python3 ci/leave/run.py ${{ matrix.g }} $A
+      - name: 提交截圖
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/out && { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u > /tmp/out/build-${{ matrix.g }}.txt; } || true
+          git fetch -q --depth 1 origin claude/xena-leave-test
+          git checkout -qf -B shots FETCH_HEAD
+          git config pull.rebase true
+          D=ci/leave/shots; mkdir -p $D; cp /tmp/out/* $D/ 2>/dev/null || true
+          git add -f $D && git commit -q -m "測試結果 [skip ci]" && { for i in 1 2 3; do git push -q origin shots:claude/xena-leave-test && break; sleep 4; git pull -q --rebase origin claude/xena-leave-test; done; }

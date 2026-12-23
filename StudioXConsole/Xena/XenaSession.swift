@@ -238,7 +238,7 @@ final class XenaSession {
         let mine = turn
         let id = UUID().uuidString.lowercased()
         // 示範模式的回答在手機上，不用接
-        run = DemoServer.enabled ? nil : Run(message: id, thread: threadID)
+        run = DemoServer.enabled && !TestDrive.fake ? nil : Run(message: id, thread: threadID)
         task = Task { [weak self] in
             await self?.ask(message, id: id, answering: answering, turn: mine)
             self?.finish(turn: mine)

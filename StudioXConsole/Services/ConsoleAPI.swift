@@ -125,7 +125,10 @@ final class ConsoleAPI {
     /// 第一次只等 15 秒，換一條新的連線馬上再試一次，不讓你看到錯誤。寫入的不重送（避免做兩次）。
     /// uncertain：斷線時分得出「沒送出去」（.offline）和「可能送到了」（.dropped）
     private func send(retryable: Bool? = nil, uncertain: Bool = false, _ makeRequest: () throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
-        if DemoServer.enabled { return DemoServer.respond(to: try makeRequest()) }
+        if DemoServer.enabled {
+            let r = try makeRequest()
+            if !(TestDrive.fake && r.url?.path().hasPrefix("/api/copilot") == true) { return DemoServer.respond(to: r) }
+        }
         var refreshedToken = false
         var reconnected = false
         while true {
@@ -652,7 +655,7 @@ final class ConsoleAPI {
         if let answering { body["answering"] = .string(answering) }
         let payload: JSONValue = .object(body)
         // 示範模式：Xena 用示範的回答（不連 AI）
-        if DemoServer.enabled {
+        if DemoServer.enabled, !TestDrive.fake {
             let reply = DemoServer.copilotReply(message)
             return AsyncThrowingStream { continuation in
                 let task = Task {

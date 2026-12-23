@@ -126,6 +126,7 @@ final class XenaConversation {
         }
         // UI 截圖：放一段示範的對話（示範模式本身照樣可以用說的，Xena 用示範的回答）
         if DemoServer.screenshots {
+            if TestDrive.fake { return testStart() }
             showDemo()
             return
         }
@@ -223,6 +224,11 @@ final class XenaConversation {
         state = .thinking
         sessionChanged()
     }
+
+    // 只在測試分支：當作剛聽完這一句（模擬器沒有麥克風）
+    var testLines: [String] { spokenLines }
+    func testStart() { state = .listening; lastUserID = model?.xena.items.last(where: { if case .user = $0 { true } else { false } })?.id }
+    func testSay(_ text: String) { state = .thinking; startTurn(said: text); fallback(text) }
 
     /// 點一下水珠
     func tap() async {
