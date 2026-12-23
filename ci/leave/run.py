@@ -56,7 +56,7 @@ def ok(name, cond, s, extra=None):
     if not cond: r['state'] = s; r['hits'] = ctl()['log']['hits'][-25:]
     results.append(r); print(('✓' if cond else '✗'), name, json.dumps(r, ensure_ascii=False), flush=True)
     json.dump(results, open(f'{OUT}/results-{group}.json', 'w'), ensure_ascii=False, indent=1)
-Q = '昨天賣了多少？'; END = '（答完了）'
+Q = '昨天賣了多少？'; END = '準備好？'
 done = lambda s: not s['busy'] and END in said(s)
 one = lambda s: users(s) == 1 and ctl()['log']['chat'] == 1 and not notes(s)
 

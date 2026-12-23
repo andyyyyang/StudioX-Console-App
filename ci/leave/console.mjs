@@ -5,7 +5,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const threads = new Map(), msgs = new Map(), runs = new Map(), stops = new Set(), doing = new Set(), socks = new Set()
 const cfg = { seconds: 12, route: 0, old: false, confirmMs: 3000 }
 const log = { chat: 0, dup: 0, busy: 0, executed: 0, stopped: 0, finished: 0, drops: 0, hits: [] }
-const LINES = ['昨天晨麥手作有 **9 筆訂單**，', '收款 NT$14,820，', '比前天多 2 筆。\n\n', '- 手工蛋捲禮盒 ×6\n', '- 海鹽奶油酥 ×4\n', '- 抹茶夾心 ×3\n\n', '還有 **2 筆還沒出貨**：', '林小姐的蛋捲禮盒、', 'Kevin 的公司禮品。', '都是今天下午要交給黑貓的。', '\n\n要不要我先把出貨單準備好？', '（答完了）']
+const LINES = ['昨天晨麥手作有 **9 筆訂單**，', '收款 NT$14,820，', '比前天多 2 筆。\n\n', '- 手工蛋捲禮盒 ×6\n', '- 海鹽奶油酥 ×4\n', '- 抹茶夾心 ×3\n\n', '還有 **2 筆還沒出貨**：', '林小姐的蛋捲禮盒、', 'Kevin 的公司禮品。', '都是今天下午要交給黑貓的。', '\n\n要不要我先把出貨單準備好？']
 const json = (rs, code, body) => { rs.writeHead(code, { 'content-type': 'application/json' }); rs.end(JSON.stringify(body)) }
 const latest = () => [...threads.values()].at(-1) ?? null
 async function answer(t, q, id, emit, gone) {
