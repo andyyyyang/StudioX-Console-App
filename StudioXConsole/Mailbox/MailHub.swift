@@ -52,7 +52,7 @@ final class MailHub {
         await withTaskGroup(of: (SiteSummary.ID, String, Feed?).self) { group in
             for site in sites {
                 let (id, name) = (site.id, site.name)
-                group.addTask {
+                group.addTask { @MainActor in
                     guard let r = try? await api.mails(site: id, folder: folder, query: query, before: nil) else { return (id, name, nil) }
                     return (id, name, Feed(items: r.page.items, next: r.page.next, counts: r.counts))
                 }
