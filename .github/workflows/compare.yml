@@ -1,0 +1,46 @@
+# 只在測試分支：同一台模擬器拍改前、改後的畫面（示範資料），提交回測試分支
+name: 改前改後
+on:
+  push:
+    branches: [claude/layout-offline-test]
+permissions:
+  contents: write
+concurrency:
+  group: layout-compare
+  cancel-in-progress: true
+jobs:
+  shots:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [before, after]
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 1}
+      - name: 改前的程式
+        if: matrix.v == 'before'
+        run: |
+          git fetch --depth 1 origin claude/layout-before-test
+          rm -rf StudioXConsole && git checkout FETCH_HEAD -- StudioXConsole && rm -f StudioXConsole/Services/Connection.swift
+      - name: 編譯
+        run: |
+          set -o pipefail
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET="$SDK" 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: 拍
+        run: |
+          python3 ci/compare/shoot.py ${{ matrix.v }} build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
+      - name: 提交截圖
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p /tmp/out && { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u > /tmp/out/build.txt; } || true
+          git fetch -q --depth 1 origin claude/layout-offline-test
+          git checkout -qf -B shots FETCH_HEAD
+          D=ci/compare/shots/${{ matrix.v }}; rm -rf $D; mkdir -p $D; cp /tmp/out/* $D/ 2>/dev/null || true
+          git add -f $D && git commit -q -m "改前改後截圖 [skip ci]" && { for i in 1 2 3; do git push -q origin shots:claude/layout-offline-test && break; sleep 4; git pull -q --rebase origin claude/layout-offline-test; done; }
