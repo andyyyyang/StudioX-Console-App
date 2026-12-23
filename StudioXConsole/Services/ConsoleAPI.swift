@@ -118,7 +118,10 @@ final class ConsoleAPI {
     /// 讀資料的請求（GET、查詢的工具）連線斷了、逾時：多半是 App 放著一陣子、舊的連線已經死了（下拉重新整理第一次逾時、第二次才好）——
     /// 第一次只等 15 秒，換一條新的連線馬上再試一次，不讓你看到錯誤。寫入的不重送（避免做兩次）。
     private func send(retryable: Bool? = nil, _ makeRequest: () throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
-        if DemoServer.enabled { return DemoServer.respond(to: try makeRequest()) }
+        if DemoServer.enabled {
+            if DemoHomeTheme.offline(try makeRequest()) { throw APIError.offline }
+            return DemoServer.respond(to: try makeRequest())
+        }
         var refreshedToken = false
         var reconnected = false
         while true {

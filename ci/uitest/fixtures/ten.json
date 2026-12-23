@@ -1,0 +1,117 @@
+{
+ "theme": "auto",
+ "today": "2026-12-28",
+ "imageFocus": {
+  "x": 0.193,
+  "y": 0.129,
+  "w": 0.457,
+  "h": 0.455
+ },
+ "plain": {
+  "id": "off",
+  "name": "原本的街景",
+  "image": "file:///tmp/home-theme-fixtures/plain.jpg",
+  "previewUrl": "http://localhost:8099/?skin=off"
+ },
+ "themes": [
+  {
+   "id": "xmas",
+   "name": "聖誕節",
+   "from": "2026-12-24",
+   "to": "2026-12-31",
+   "image": "file:///tmp/home-theme-fixtures/xmas.jpg",
+   "previewUrl": "http://localhost:8099/?skin=xmas",
+   "nextYear": null
+  },
+  {
+   "id": "cny",
+   "name": "過年",
+   "from": "2027-01-20",
+   "to": "2027-02-08",
+   "image": "file:///tmp/home-theme-fixtures/cny.jpg",
+   "previewUrl": "http://localhost:8099/?skin=cny",
+   "nextYear": null
+  },
+  {
+   "id": "valentine",
+   "name": "西洋情人節",
+   "from": "2027-02-12",
+   "to": "2027-02-14",
+   "image": "file:///tmp/home-theme-fixtures/valentine.jpg",
+   "previewUrl": "http://localhost:8099/?skin=valentine",
+   "nextYear": null
+  },
+  {
+   "id": "sakura",
+   "name": "春天賞花季，整條街都是粉紅色的",
+   "from": "2027-03-10",
+   "to": "2027-04-05",
+   "image": "file:///tmp/home-theme-fixtures/sakura.jpg",
+   "previewUrl": "http://localhost:8099/?skin=sakura",
+   "nextYear": null
+  },
+  {
+   "id": "mother",
+   "name": "母親節",
+   "from": "2027-05-01",
+   "to": "2027-05-09",
+   "image": "file:///tmp/home-theme-fixtures/mother.jpg",
+   "previewUrl": "http://localhost:8099/?skin=mother",
+   "nextYear": null
+  },
+  {
+   "id": "dragon",
+   "name": "端午節",
+   "from": "2027-06-05",
+   "to": "2027-06-09",
+   "image": "file:///tmp/home-theme-fixtures/dragon.jpg",
+   "previewUrl": "http://localhost:8099/?skin=dragon",
+   "nextYear": null
+  },
+  {
+   "id": "summer",
+   "name": "夏天",
+   "from": "2027-07-01",
+   "to": "2027-08-31",
+   "image": "file:///tmp/home-theme-fixtures/summer.jpg",
+   "previewUrl": "http://localhost:8099/?skin=summer",
+   "nextYear": null
+  },
+  {
+   "id": "autumn",
+   "name": "秋天",
+   "from": "2026-10-01",
+   "to": "2026-10-20",
+   "image": "file:///tmp/home-theme-fixtures/autumn.jpg",
+   "previewUrl": "http://localhost:8099/?skin=autumn",
+   "nextYear": {
+    "from": "2027-10-01",
+    "to": "2027-10-20"
+   }
+  },
+  {
+   "id": "moon",
+   "name": "中秋節",
+   "from": "2026-09-18",
+   "to": "2026-09-26",
+   "image": "file:///tmp/home-theme-fixtures/moon.jpg",
+   "previewUrl": "http://localhost:8099/?skin=moon",
+   "nextYear": {
+    "from": "2027-09-18",
+    "to": "2027-09-26"
+   }
+  },
+  {
+   "id": "halloween",
+   "name": "萬聖節",
+   "from": "2026-10-24",
+   "to": "2026-10-31",
+   "image": "file:///tmp/home-theme-fixtures/halloween.jpg",
+   "previewUrl": "http://localhost:8099/?skin=halloween",
+   "nextYear": {
+    "from": "2027-10-24",
+    "to": "2027-10-31"
+   }
+  }
+ ]
+}

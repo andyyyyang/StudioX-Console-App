@@ -363,7 +363,9 @@ nonisolated enum DemoServer {
         let site = args["site"]?.string ?? ""
         let entity = args["entity"]?.string ?? ""
         let result: JSONValue
-        if let text = tool(name, site: site, entity: entity, args: args) {
+        if entity == "home_theme", DemoHomeTheme.enabled {
+            result = DemoHomeTheme.handle(name, args)
+        } else if let text = tool(name, site: site, entity: entity, args: args) {
             result = ["content": [["type": "text", "text": .string(text)]]]
         } else {
             result = ["isError": true, "content": [["type": "text", "text": "示範模式沒有這個資料"]]]
@@ -842,7 +844,7 @@ nonisolated enum DemoServer {
         case "chenmai.studiox.tw":
             entities = [product, simple("coupon", "折價券"), simple("banner", "商店橫幅"), simple("news", "公告"), simple("faq", "常見問題"), simple("user", "會員"),
                         simple("membership_tier", "會員等級規則"), simple("campaign", "行銷簡訊活動"), simple("line_campaign", "LINE 優惠推播"),
-                        simple("pending_notification", "待發通知"), simple("integration", "整合狀態")]
+                        simple("pending_notification", "待發通知"), simple("integration", "整合狀態")] + (DemoHomeTheme.enabled ? [DemoHomeTheme.schema] : [])
         case "studiox.tw":
             entities = [simple("news", "文章"), simple("inquiry", "專案詢問"), simple("automation", "自動化流程")]
         default:

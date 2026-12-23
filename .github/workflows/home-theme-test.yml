@@ -1,0 +1,61 @@
+# 只在測試分支：在模擬器上實際操作「首頁主題」（ci/uitest），截圖提交回測試分支
+name: 首頁主題操作測試
+on:
+  push:
+    branches: [claude/home-theme-picker-test]
+permissions:
+  contents: write
+concurrency:
+  group: home-theme-test
+  cancel-in-progress: true
+jobs:
+  test:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode、模擬器
+        run: |
+          xcodebuild -version
+          echo "SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)" >> "$GITHUB_ENV"
+          rt=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;print([r for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS' and r['isAvailable']][-1]['identifier'])")
+          echo "$rt"
+          echo "SMALL=$(xcrun simctl create small com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$rt" || xcrun simctl create small com.apple.CoreSimulator.SimDeviceType.iPhone-16e "$rt")" >> "$GITHUB_ENV"
+          echo "LARGE=$(xcrun simctl create large com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max "$rt")" >> "$GITHUB_ENV"
+      - name: 編譯 App
+        run: |
+          set -o pipefail
+          xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET="$SIM_SDK" 2>&1 | tee build.log | grep -E "error:|warning:.*(HomeTheme|DemoHome)|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: 操作
+        run: |
+          mkdir -p /tmp/home-theme-fixtures /tmp/home-theme-shots web
+          cp ci/uitest/fixtures/* /tmp/home-theme-fixtures/
+          echo '<meta name=viewport content="width=device-width"><body style="margin:0;font:20px -apple-system"><img src="cny.jpg" style="width:100%"><p style="padding:20px">測試用的預覽頁' > web/index.html
+          cp ci/uitest/fixtures/cny.jpg web/
+          (cd web && python3 -m http.server 8099 >/dev/null 2>&1 &)
+          xcodebuild build-for-testing -project ci/uitest/HomeThemeUITests.xcodeproj -scheme HomeThemeUITests -destination "id=$LARGE" -derivedDataPath uibuild 2>&1 | tail -30
+          fail=0
+          run() {
+            xcrun simctl boot "$1" || true; xcrun simctl bootstatus "$1" -b
+            xcrun simctl ui "$1" appearance "$3"
+            xcrun simctl status_bar "$1" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+            xcrun simctl install "$1" build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
+            TEST_RUNNER_SHOT_LABEL="$2" xcodebuild test-without-building -project ci/uitest/HomeThemeUITests.xcodeproj -scheme HomeThemeUITests -destination "id=$1" -derivedDataPath uibuild ${4:-} 2>&1 | tee "test-$2.log" | grep -E "Test Case.*(passed|failed)|error:" || true
+            grep -q "TEST EXECUTE SUCCEEDED" "test-$2.log" || fail=1
+            xcrun simctl shutdown "$1" || true
+          }
+          run "$LARGE" large-light light
+          run "$SMALL" small-dark dark
+          echo "FAIL=$fail" >> "$GITHUB_ENV"
+      - name: 截圖提交回測試分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf ci/uitest/shots && mkdir -p ci/uitest/shots
+          for f in /tmp/home-theme-shots/*.png; do sips -Z 1700 -s format jpeg -s formatOptions 80 "$f" --out "ci/uitest/shots/$(basename "${f%.png}").jpg" >/dev/null || true; done
+          { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u; for l in test-*.log; do echo "== $l"; grep -E "Test Case.*(passed|failed)|error:|EXECUTE" "$l" | cut -c1-3000; done; } > ci/uitest/shots/result.txt 2>/dev/null || true
+          git add -f ci/uitest/shots && git commit -q -m "測試截圖 [skip ci]" && git pull -q --rebase && git push -q
+      - run: test "$FAIL" = "0"

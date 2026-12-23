@@ -1,0 +1,36 @@
+{
+ "theme": "auto",
+ "today": "2026-12-28",
+ "imageFocus": {
+  "x": 0.193,
+  "y": 0.129,
+  "w": 0.457,
+  "h": 0.455
+ },
+ "plain": {
+  "id": "off",
+  "name": "原本的街景",
+  "image": "file:///tmp/home-theme-fixtures/plain.jpg",
+  "previewUrl": "http://localhost:8099/?skin=off"
+ },
+ "themes": [
+  {
+   "id": "xmas",
+   "name": "聖誕節",
+   "from": "2026-12-24",
+   "to": "2026-12-31",
+   "image": "file:///tmp/home-theme-fixtures/xmas.jpg",
+   "previewUrl": "http://localhost:8099/?skin=xmas",
+   "nextYear": null
+  },
+  {
+   "id": "cny",
+   "name": "過年",
+   "from": "2027-01-20",
+   "to": "2027-02-08",
+   "image": "file:///tmp/home-theme-fixtures/cny.jpg",
+   "previewUrl": "http://localhost:8099/?skin=cny",
+   "nextYear": null
+  }
+ ]
+}
