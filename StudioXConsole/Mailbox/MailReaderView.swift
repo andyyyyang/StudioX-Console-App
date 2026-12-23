@@ -132,6 +132,7 @@ struct MailReaderView: View {
                         Button("還有 \(m.reasons.count - 1) 個可疑的地方") { withAnimation(Motion.ease) { showReasons = true } }
                             .font(.brand(13.5, .medium, relativeTo: .footnote)).foregroundStyle(tone.foreground)
                     }
+                    if m.locked { Text("信裡的連結和附件先鎖著，按了不會打開。").textRole(.small).foregroundStyle(Theme.ink2) }
                 }
             }
             HStack(spacing: 8) {
