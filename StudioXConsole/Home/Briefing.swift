@@ -62,13 +62,15 @@ final class Briefing {
     private struct SiteResult {
         var site: String
         var ops: OpsReport?
-        var toShip: [OrderSummary] = []
-        var awaiting: [SupportThreadSummary] = []
-        var handoffs: [XenaConversationSummary] = []
-        var live: [XenaConversationSummary] = []
-        var inquiries: [InquirySummary] = []
-        var mail: [MailSummary] = []
+        // nil＝這次沒拿到（留著上一次的，不能當成「沒有」）
+        var toShip: [OrderSummary]?
+        var awaiting: [SupportThreadSummary]?
+        var handoffs: [XenaConversationSummary]?
+        var live: [XenaConversationSummary]?
+        var inquiries: [InquirySummary]?
+        var mail: [MailSummary]?
         var failure: String?
+        var offline = false
     }
 
     func refresh(sites: [SiteSummary]) async {
@@ -113,16 +115,22 @@ final class Briefing {
             }
         }
         let results = Array(collected.values)
-        ops = Dictionary(results.compactMap { r in r.ops.map { (r.site, $0) } }, uniquingKeysWith: { first, _ in first })
-        toShip = Dictionary(results.map { ($0.site, $0.toShip) }, uniquingKeysWith: { first, _ in first })
-        let threads = results.flatMap(\.awaiting).sorted { ($0.waitingHours ?? 0) > ($1.waitingHours ?? 0) }
+        // 全部都是沒網路：什麼都不動，畫面留著上一次的（幾點的寫在下面 Xena 那一條）
+        if !results.isEmpty, results.allSatisfy(\.offline) { return }
+        /// 每個網站：這次有拿到就用新的，沒拿到留著原本的
+        func merged<T>(_ new: KeyPath<SiteResult, [T]?>, _ old: [T], _ site: (T) -> String) -> [T] {
+            results.flatMap { r in r[keyPath: new] ?? old.filter { site($0) == r.site } }
+        }
+        ops = Dictionary(results.compactMap { r in (r.ops ?? ops[r.site]).map { (r.site, $0) } }, uniquingKeysWith: { first, _ in first })
+        toShip = Dictionary(results.map { ($0.site, $0.toShip ?? toShip[$0.site] ?? []) }, uniquingKeysWith: { first, _ in first })
+        let threads = merged(\.awaiting, awaiting + mailAwaiting, \.site).sorted { ($0.waitingHours ?? 0) > ($1.waitingHours ?? 0) }
         awaiting = threads.filter { !$0.isMail }
         mailAwaiting = threads.filter(\.isMail)
-        handoffs = results.flatMap(\.handoffs).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
-        live = results.flatMap(\.live).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
-        inquiries = results.flatMap(\.inquiries).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
-        mail = results.flatMap(\.mail).sorted { ($0.row.date ?? .distantPast) > ($1.row.date ?? .distantPast) }
-        failures = Dictionary(results.compactMap { r in r.failure.map { (r.site, $0) } }, uniquingKeysWith: { first, _ in first })
+        handoffs = merged(\.handoffs, handoffs, \.site).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
+        live = merged(\.live, live, \.site).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
+        inquiries = merged(\.inquiries, inquiries, \.site).sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
+        mail = merged(\.mail, mail, \.site).sorted { ($0.row.date ?? .distantPast) > ($1.row.date ?? .distantPast) }
+        failures = Dictionary(results.compactMap { r in r.offline ? nil : r.failure.map { (r.site, $0) } }, uniquingKeysWith: { first, _ in first })
         updatedAt = .now
     }
 
@@ -132,6 +140,7 @@ final class Briefing {
         // 每一段各自拿：一段失敗不影響同一個網站的其他段（失敗的原因記第一個）
         func note(_ error: any Error) {
             if r.failure == nil { r.failure = error.localizedDescription }
+            if case APIError.offline = error { r.offline = true }
         }
         if site.hasOrders {
             r.ops = try? await api.ops(site: site.id, days: 1)

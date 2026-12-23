@@ -136,8 +136,10 @@ final class ConsoleAPI {
                     await freshConnections()
                     continue
                 }
+                Connection.shared.lost()
                 throw APIError.offline
             }
+            Connection.shared.reached()
             guard let http = response as? HTTPURLResponse else { throw APIError.http(0) }
             if http.statusCode == 401 {
                 if !refreshedToken {
@@ -666,7 +668,14 @@ final class ConsoleAPI {
             r.timeoutInterval = 160
             r.setValue("text/event-stream", forHTTPHeaderField: "accept")
             r.setValue("Bearer \(try await accessToken(forceRefresh: attempt > 0))", forHTTPHeaderField: "authorization")
-            let (bytes, response) = try await URLSession.shared.bytes(for: r)
+            let bytes: URLSession.AsyncBytes
+            let response: URLResponse
+            do {
+                (bytes, response) = try await URLSession.shared.bytes(for: r)
+            } catch let error as URLError where Self.stale.contains(error.code) || error.code == .notConnectedToInternet {
+                Connection.shared.lost()
+                throw APIError.offline
+            }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 401 && attempt == 0 { continue }
             if status == 401 {

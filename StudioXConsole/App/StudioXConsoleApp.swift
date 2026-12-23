@@ -225,8 +225,8 @@ struct MainView: View {
             }
             .padding(.vertical, 6)
         }
-        // 手機：tab bar 上面的 Xena。首頁本身就有會動的水滴，那一頁不重複出現；對話畫面（回覆框在底部）也收起來
-        .tabViewBottomAccessory(isEnabled: !regular && model.tab != .xena && model.openChats == 0) {
+        // 手機：tab bar 上面的 Xena，每一頁同一個位置；對話畫面（回覆框在底部）收起來
+        .tabViewBottomAccessory(isEnabled: !regular && model.openChats == 0) {
             XenaAccessory()
         }
         // iPad：整條太搶眼，改成右下角一顆小水珠（狀態在側欄上面）；同樣首頁、對話畫面不出現

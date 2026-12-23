@@ -69,7 +69,7 @@ struct XenaChatView: View {
                             Text("Xena")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
-                            Text(session.isBusy ? session.mood.label : (session.threadTitle ?? "你的店長"))
+                            Text(!Connection.shared.online ? "沒有網路・在手機上回答" : session.isBusy ? session.mood.label : (session.threadTitle ?? "你的店長"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
@@ -367,7 +367,44 @@ struct ChatItemView: View {
             AskView(ask: ask, disabled: model.xena.isBusy) { answer in
                 model.xena.send(answer, answering: ask.id)
             }
+        case .held(let held):
+            HeldCard(held: held)
         }
+    }
+}
+
+/// 沒網路時記下來的一件事：還沒做。有網路時按「交給 Xena」才做，改東西照樣先出確認
+private struct HeldCard: View {
+    let held: HeldAsk
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let online = Connection.shared.online
+        VStack(alignment: .leading, spacing: 8) {
+            Text(online ? "有網路了・等你按" : "先記下來・還沒做")
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(Theme.muted)
+            Text(held.text)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(Theme.ink)
+            Text(online ? "要改東西的，做之前還是會先給你看。" : "這件要有網路才能做。連上之後會放在首頁，你按了才做，不會自己送出。")
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Button("不用了") { model.xena.discard(held) }
+                    .buttonStyle(.brand(.ghost, size: .sm))
+                if online {
+                    Button("交給 Xena") { model.xena.release(held) }
+                        .buttonStyle(.brand(.primary, size: .sm))
+                }
+            }
+            .padding(.top, 2)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: .rect(cornerRadius: Metric.xenaCard, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Metric.xenaCard, style: .continuous).strokeBorder(Theme.line) }
     }
 }
 
@@ -795,6 +832,12 @@ private struct ThreadListView: View {
 /// Xena 現在看著的事（手機 tab bar 上的 Xena、iPad 側欄上面輪播）
 private func xenaStatusLines(_ model: AppModel) -> [String] {
     let b = model.briefing
+    // 沒網路：每一頁都從這裡看得到現在看的是幾點的資料
+    if !Connection.shared.online {
+        return [b.updatedAt.map { "沒有網路・\($0.clockText) 的資料" } ?? "沒有網路"]
+    }
+    // 手機：待辦的數字首頁、收件匣都寫了，這裡就是問她的地方
+    if !model.regular { return ["問 Xena，或交代她做事"] }
     var out = ["值班中・看著 \(model.sites.count) 個網站"]
     if !b.awaiting.isEmpty { out.append("\(b.awaiting.count) 位客人在等回覆") }
     let ship = b.toShip.values.reduce(0) { $0 + $1.count }
@@ -814,7 +857,7 @@ private struct XenaStatusText: View {
         TimelineView(.periodic(from: .now, by: 4)) { context in
             let all = xenaStatusLines(model)
             let index = Int(context.date.timeIntervalSinceReferenceDate / 4) % max(all.count, 1)
-            Text(model.xena.isBusy ? model.xena.mood.label : all[index])
+            Text(model.xena.isBusy ? model.xena.mood.label : all[index % max(all.count, 1)])
                 .font(font)
                 .foregroundStyle(color)
                 .lineLimit(1)
@@ -836,7 +879,8 @@ struct XenaAccessory: View {
                 HStack(spacing: 6) {
                     XenaOrb(mood: model.xena.mood, size: 20, pulse: model.xena.pulse)
                         .padding(.vertical, -6)
-                    XenaStatusText()
+                        .saturation(Connection.shared.online ? 1 : 0)
+                    XenaStatusText(color: Connection.shared.online ? Theme.muted : Theme.ink)
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 8)

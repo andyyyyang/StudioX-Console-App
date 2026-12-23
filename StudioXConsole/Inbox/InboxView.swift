@@ -329,9 +329,10 @@ struct InboxList: View {
         let only = history.site
         let needsYou = InboxSections(b).needsYou.filter { only == nil || $0.site == only }
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: picked == nil ? 16 : 28) {
                 VStack(alignment: .leading, spacing: 18) {
-                    PageHeader("收件匣", subtitle: summary(needsYou, live: b.live.filter { $0.status == "ai" }.count)) {
+                    // 手機：幾件要處理寫在下面的篩選上，這裡不重複
+                    PageHeader("收件匣", subtitle: picked == nil ? nil : summary(needsYou, live: b.live.filter { $0.status == "ai" }.count)) {
                         // iPad 的分欄沒有導覽列：筆、放大鏡放在大標旁邊
                         if picked != nil {
                             HStack(spacing: 14) {
@@ -356,7 +357,7 @@ struct InboxList: View {
                 }
             }
             .pageWidth()
-            .padding(.top, 16)
+            .padding(.top, picked == nil ? 4 : 16)
             .padding(.bottom, 48)
         }
         .scrollDismissesKeyboard(.immediately)
@@ -382,8 +383,11 @@ struct InboxList: View {
         .confirmSheet($proposal, siteName: { model.site($0)?.name ?? $0 }) { _ in
             if let quickAction { finished(quickAction) }
         }
-        // 第一次打開才載
+        // 第一次打開：有要你處理的就先看那些
         .task {
+            if picked == nil, !history.loaded, history.query.isEmpty, model.inboxSearch == nil, !needsYou.isEmpty {
+                history.showNeedsYou(sites: model.sites)
+            }
             guard !history.loaded, !history.loading else { return }
             await history.restart(sites: model.sites)
         }
@@ -477,11 +481,12 @@ private struct InboxRow: View {
     /// 在「要你處理」：右上角寫等了多久（不是最後的動靜）
     var waiting = false
     let site: SiteSummary?
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Avatar(name: item.name, imageURL: item.picture, size: 38)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: sizeClass == .regular ? 6 : 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(item.name)
                         .textRole(.h4)
@@ -507,18 +512,29 @@ private struct InboxRow: View {
                 Text(item.text)
                     .textRole(.small)
                     .foregroundStyle(Theme.ink2)
-                    .lineLimit(2)
+                    .lineLimit(sizeClass == .regular || waiting ? 2 : 1)
                     .multilineTextAlignment(.leading)
-                // 放不下就換行，不截字
-                FlowLayout(spacing: 6) {
-                    StatusBadge(item.source.label, tone: item.source == .line ? .active : .neutral)
-                    if let topic = item.topic { Chip(topic) }
-                    if let status = item.status { StatusBadge(status.text, tone: status.tone) }
-                    if let extra = item.extra { StatusBadge(extra.text, tone: extra.tone) }
+                if sizeClass == .regular {
+                    // 放不下就換行，不截字
+                    FlowLayout(spacing: 6) {
+                        StatusBadge(item.source.label, tone: item.source == .line ? .active : .neutral)
+                        if let topic = item.topic { Chip(topic) }
+                        if let status = item.status { StatusBadge(status.text, tone: status.tone) }
+                        if let extra = item.extra { StatusBadge(extra.text, tone: extra.tone) }
+                    }
+                } else {
+                    // 手機：來源、類別是一行小字；只有特別的狀態才上色
+                    HStack(spacing: 8) {
+                        Text([item.source.label, item.topic, item.extra?.text].compactMap { $0 }.joined(separator: "・"))
+                            .textRole(.xs)
+                            .foregroundStyle(Theme.muted)
+                            .lineLimit(1)
+                        if let status = item.status { StatusBadge(status.text, tone: status.tone) }
+                    }
                 }
             }
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, sizeClass == .regular ? 16 : 13)
         .contentShape(.rect)
     }
 

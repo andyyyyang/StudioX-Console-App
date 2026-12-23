@@ -10,6 +10,8 @@ enum ChatItem: Identifiable, Equatable {
     case confirm(ConfirmCard)
     case cards(CardsItem)
     case ask(AskItem)
+    /// 沒網路時先記下來的（還沒做）
+    case held(HeldAsk)
 
     var id: String {
         switch self {
@@ -18,6 +20,7 @@ enum ChatItem: Identifiable, Equatable {
         case .confirm(let c): c.id
         case .cards(let c): c.id
         case .ask(let a): a.id
+        case .held(let h): h.id
         }
     }
 }
@@ -68,6 +71,8 @@ final class XenaSession {
     @ObservationIgnored var verify: ((String) async -> Bool)?
     /// 還沒同意用雲端 AI 時：先問（AppModel.withCloudAI），同意了才送
     @ObservationIgnored var askConsent: ((@escaping () -> Void) -> Void)?
+    /// 沒網路：在手機上回（AppModel 接到 XenaOffline）
+    @ObservationIgnored var offline: ((String) -> XenaOffline.Reply)?
     @ObservationIgnored private let api: ConsoleAPI
     @ObservationIgnored private var task: Task<Void, Never>?
 
@@ -178,6 +183,10 @@ final class XenaSession {
     func send(_ text: String, answering: String? = nil, onStart: (() -> Void)? = nil) {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return }
+        if !Connection.shared.online, let offline {
+            answerOffline(message, offline(message))
+            return
+        }
         guard AppSettings.shared.cloudAIAllowed else {
             askConsent?({ [weak self] in self?.send(text, answering: answering, onStart: onStart) })
             return
@@ -210,6 +219,36 @@ final class XenaSession {
             }
             self?.finish()
         }
+    }
+
+    /// 沒網路的一句：手機上能做的馬上做，其他的記下來（不會自己送出）
+    private func answerOffline(_ message: String, _ reply: XenaOffline.Reply) {
+        items.append(.user(id: newID("user"), text: message))
+        switch reply {
+        case .say(let text):
+            items.append(.assistant(id: newID("local"), text: text))
+        case .open(let text, let action):
+            items.append(.assistant(id: newID("local"), text: text))
+            Task {
+                try? await Task.sleep(for: .milliseconds(500))
+                action()
+            }
+        case .hold:
+            items.append(.held(HeldAsk(id: newID("held"), text: message, at: .now)))
+        }
+        bump()
+    }
+
+    /// 記下來的那一件：有網路了，他按了才交給 Xena
+    func release(_ held: HeldAsk) {
+        guard Connection.shared.online else { return }
+        items.removeAll { $0.id == held.id }
+        send(held.text)
+    }
+
+    func discard(_ held: HeldAsk) {
+        items.removeAll { $0.id == held.id }
+        bump()
     }
 
     func stop() {

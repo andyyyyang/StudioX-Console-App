@@ -339,9 +339,13 @@ struct InboxFeedList<Row: View>: View {
     @ViewBuilder let row: (InboxItem, Bool) -> Row
 
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: sizeClass == .regular ? 24 : 12) {
+            if sizeClass != .regular {
+                compactBar
+            } else {
             VStack(alignment: .leading, spacing: 10) {
                 // 好幾個網站都有客服：可以只看一個網站（「全部網站」＝都看）
                 if model.inboxSites.count > 1 { siteBar }
@@ -353,6 +357,7 @@ struct InboxFeedList<Row: View>: View {
                     title: \.title,
                     count: { $0 == .needsYou ? needsYou.count : nil }
                 )
+            }
             }
             if !history.failed.isEmpty {
                 ErrorNote(message: "\(history.failed.joined(separator: "、")) 這次沒讀到") {
@@ -388,6 +393,54 @@ struct InboxFeedList<Row: View>: View {
                 footer
             }
         }
+    }
+
+    /// 手機：一排就好——要你處理、全部；哪個網站、哪個管道收在右邊的篩選裡（選了就寫出來）
+    private var compactBar: some View {
+        HStack(spacing: 8) {
+            FilterChip(title: "要你處理", count: needsYou.count, selected: history.selected == .needsYou) { pick(.needsYou) }
+            FilterChip(title: "全部", selected: history.selected != .needsYou) { pick(.all) }
+            Spacer(minLength: 8)
+            Menu {
+                if model.inboxSites.count > 1 {
+                    Picker("網站", selection: siteSelection) {
+                        ForEach([""] + model.inboxSites.map(\.id), id: \.self) { Text(siteTitle($0)).tag($0) }
+                    }
+                }
+                Picker("從哪裡來", selection: Binding(get: { history.selected == .needsYou ? .all : history.selected }, set: { pick($0) })) {
+                    ForEach(channels.filter { $0 != .needsYou }, id: \.self) { Text($0 == .all ? "所有管道" : $0.title).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    if let narrowed { Text(narrowed).lineLimit(1) }
+                    HeroIcon("funnel", size: 16)
+                }
+                .font(.brand(13.5, .medium, relativeTo: .subheadline))
+                .foregroundStyle(narrowed == nil ? Theme.ink2 : Theme.accentText)
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .contentShape(.rect)
+            }
+            .accessibilityLabel("篩選網站與管道")
+        }
+    }
+
+    /// 篩選縮小了範圍：寫出來（晨麥手作・LINE）
+    private var narrowed: String? {
+        var parts: [String] = []
+        if let site = history.site { parts.append(siteTitle(site)) }
+        if history.selected != .needsYou && history.selected != .all { parts.append(history.selected.title) }
+        return parts.isEmpty ? nil : parts.joined(separator: "・")
+    }
+
+    private func pick(_ c: InboxHistory.Channel) {
+        Task { await history.select(c, sites: model.sites) }
+    }
+
+    private var siteSelection: Binding<String> {
+        Binding(
+            get: { history.site ?? "" },
+            set: { id in Task { await history.pickSite(id.isEmpty ? nil : id, sites: model.sites) } }
+        )
     }
 
     /// 網站的篩選：全部網站、每個有客服的網站（空字串＝全部）
