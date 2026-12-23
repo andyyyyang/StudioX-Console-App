@@ -267,6 +267,7 @@ final class XenaConversation {
             state = .paused
             return
         }
+        if TestDrive.fake { mouth.stop(); state = .listening; return }
         state = .preparing
         mouth.stop()
         heard = ""

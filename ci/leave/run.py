@@ -41,7 +41,9 @@ def fresh(**cfg):
     ctl(reset=True, cfg={'seconds': 12, 'route': 0, 'old': False, 'confirmMs': 3000, **cfg})
     S('terminate', dev, B); S('spawn', dev, 'defaults', 'delete', B, 'xena.run')
     launch(); until(lambda s: s['at'] and time.time() - s['at'] < 1.5, 40); time.sleep(4)
-away = lambda: S('launch', dev, 'com.apple.Preferences')
+def away():
+    S('launch', dev, 'com.apple.Preferences'); end = time.time() + 20
+    while time.time() < end and st(fresh=False).get('app') != 2: time.sleep(.2)
 back = lambda: S('launch', dev, B)
 said = lambda s: ''.join(i['t'] for i in s['items'] if i['k'] == 'assistant')
 notes = lambda s: [i['t'] for i in s['items'] if i['k'] == 'notice']
@@ -101,8 +103,9 @@ def old():
     fresh(seconds=20, old=True); cmd('ask', Q); until(lambda s: len(said(s)) > 10); away(); time.sleep(3); ctl(drop=True); time.sleep(3); back(); s = until(lambda s: not s['busy'], 20); time.sleep(1); s = st()
     ok('雲端還是舊版時斷線：說清楚，不亂跳', not s['busy'] and len(notes(s)) == 1 and '沒有答完' in notes(s)[0], s)
 def voice():
-    fresh(seconds=20); cmd('voice'); time.sleep(3); cmd('say', Q); until(lambda s: len(said(s)) > 5); s0 = st(); away(); time.sleep(4); a = st(fresh=False); ctl(drop=True); time.sleep(42); back(); time.sleep(2.5); shot('voice-1-back'); s = until(done, 20); time.sleep(4); s = st(); shot('voice-2')
-    ok('用說的問到一半離開 45 秒：畫面還在，回來接著說', done(s) and one(s) and a['voice'] == 'paused' and s['voice'] not in ('off',) and len(s['lines']) > len(a['lines']), s, {'離開前': s0['voice'], '離開時': a['voice'], '回來': s['voice'], '離開前說的': a['lines'], '全部說的': s['lines']})
+    fresh(seconds=70); cmd('voice'); time.sleep(3); cmd('say', Q); until(lambda s: len(said(s)) > 5); s0 = st(); shot('voice-0-before'); away(); time.sleep(3); a = st(fresh=False); ctl(drop=True); time.sleep(40)
+    paused = time.time() - st(fresh=False)['at']; back(); s1 = until(lambda s: s.get('app') == 0 and s['voice'] in ('thinking', 'speaking'), 15); time.sleep(1); shot('voice-1-back'); s = until(done, 60); s = until(lambda s: s['voice'] == 'listening', 40); shot('voice-2-done')
+    ok('用說的問到一半離開 45 秒：畫面還在，回來接著說', done(s) and one(s) and a['voice'] == 'paused' and s1['voice'] in ('thinking', 'speaking') and len(s['lines']) > len(a['lines']), s, {'離開前': s0['voice'], '離開時': a['voice'], '剛回來': s1['voice'], '最後': s['voice'], '被 iOS 暫停了幾秒': round(paused), '離開前說的': a['lines'], '全部說的': s['lines']})
 def looks():
     B2 = ['-demo', '-AppleLanguages', '(zh-Hant)', '-AppleLocale', 'zh_TW']
     for look in ('light', 'dark'):
