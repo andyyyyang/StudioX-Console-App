@@ -474,7 +474,7 @@ enum EntityStyle {
             "行銷"
         case "user", "mailbox", "pending_notification":
             "顧客"
-        case "page_seo", "business_info", "site_settings", "notifications_config", "personalized_config", "assistant_settings", "integration", "service":
+        case "home_theme", "page_seo", "business_info", "site_settings", "notifications_config", "personalized_config", "assistant_settings", "integration", "service":
             "網站設定"
         case "automation", "automation_run":
             "自動化"
@@ -519,6 +519,7 @@ enum EntityStyle {
         case "mailbox": "envelope"
         case "pending_notification": "bell"
         case "shipping_settings": "truck"
+        case "home_theme": "home"
         case "site_settings": "cog-6-tooth"
         case "bank_transfer": "banknotes"
         case "notifications_config": "bell-alert"
@@ -546,6 +547,7 @@ enum EntityStyle {
     static func detail(_ entity: EntitySchema) -> String? {
         if let d = entity.collection?.description { return d }
         if promotionEntities.contains(entity.key), entity.label == promotionLabel { return "LINE、簡訊一起發・發送紀錄" }
+        if entity.key == "home_theme" { return "照日期自動換・改日期・先看樣子" }
         var can: [String] = []
         if entity.canCreate { can.append("新增") }
         if entity.canUpdate { can.append("修改") }
