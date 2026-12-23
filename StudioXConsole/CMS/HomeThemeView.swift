@@ -355,7 +355,7 @@ private struct HomeThemeSheet: View {
     private func content(_ theme: HomeTheme, _ s: HomeThemeState) -> some View {
         let pinned = !s.isAuto && s.picked == theme.id
         VStack(alignment: .leading, spacing: 28) {
-            RemoteImage(url: theme.image, aspect: 3 / 2, radius: Metric.radiusLg)
+            RemoteImage(url: theme.image, aspect: 2, radius: Metric.radiusLg)
                 .accessibilityHidden(true)
 
             if let saved = theme.dates {
@@ -394,7 +394,7 @@ private struct HomeThemeSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             // 字放大到一排放不下時改成上下排
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 20) { fields(saved) }
+                HStack(alignment: .top, spacing: 12) { fields(saved) }
                 VStack(alignment: .leading, spacing: 16) { fields(saved) }
             }
             .disabled(!canEdit || busy != nil)
