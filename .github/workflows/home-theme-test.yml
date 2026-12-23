@@ -12,6 +12,12 @@ jobs:
   test:
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: large-light, look: light, type: iPhone-17-Pro-Max, spare: iPhone-16-Pro-Max}
+          - {label: small-dark, look: dark, type: iPhone-SE-3rd-generation, spare: iPhone-16e}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -21,8 +27,8 @@ jobs:
           echo "SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)" >> "$GITHUB_ENV"
           rt=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;print([r for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS' and r['isAvailable']][-1]['identifier'])")
           echo "$rt"
-          echo "SMALL=$(xcrun simctl create small com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation "$rt" || xcrun simctl create small com.apple.CoreSimulator.SimDeviceType.iPhone-16e "$rt")" >> "$GITHUB_ENV"
-          echo "LARGE=$(xcrun simctl create large com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max "$rt")" >> "$GITHUB_ENV"
+          T=com.apple.CoreSimulator.SimDeviceType
+          echo "DEV=$(xcrun simctl create t1 $T.${{ matrix.type }} "$rt" || xcrun simctl create t1 $T.${{ matrix.spare }} "$rt")" >> "$GITHUB_ENV"
       - name: 編譯 App
         run: |
           set -o pipefail
@@ -35,7 +41,7 @@ jobs:
           echo '<meta name=viewport content="width=device-width"><body style="margin:0;font:20px -apple-system"><img src="cny.jpg" style="width:100%"><p style="padding:20px">測試用的預覽頁' > web/index.html
           cp ci/uitest/fixtures/cny.jpg web/
           (cd web && python3 -m http.server 8099 >/dev/null 2>&1 &)
-          xcodebuild build-for-testing -project ci/uitest/HomeThemeUITests.xcodeproj -scheme HomeThemeUITests -destination "id=$LARGE" -derivedDataPath uibuild 2>&1 | tail -30
+          xcodebuild build-for-testing -project ci/uitest/HomeThemeUITests.xcodeproj -scheme HomeThemeUITests -destination "id=$DEV" -derivedDataPath uibuild 2>&1 | tail -30
           fail=0
           run() {
             xcrun simctl boot "$1" || true; xcrun simctl bootstatus "$1" -b
@@ -46,16 +52,15 @@ jobs:
             grep -q "TEST EXECUTE SUCCEEDED" "test-$2.log" || fail=1
             xcrun simctl shutdown "$1" || true
           }
-          run "$LARGE" large-light light
-          run "$SMALL" small-dark dark
+          run "$DEV" ${{ matrix.label }} ${{ matrix.look }}
           echo "FAIL=$fail" >> "$GITHUB_ENV"
       - name: 截圖提交回測試分支
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -rf ci/uitest/shots && mkdir -p ci/uitest/shots
-          for f in /tmp/home-theme-shots/*.png; do sips -Z 1700 -s format jpeg -s formatOptions 80 "$f" --out "ci/uitest/shots/$(basename "${f%.png}").jpg" >/dev/null || true; done
-          { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u; for l in test-*.log; do echo "== $l"; grep -E "Test Case.*(passed|failed)|error:|EXECUTE" "$l" | cut -c1-3000; done; } > ci/uitest/shots/result.txt 2>/dev/null || true
-          git add -f ci/uitest/shots && git commit -q -m "測試截圖 [skip ci]" && git pull -q --rebase && git push -q
+          rm -rf ci/uitest/shots/${{ matrix.label }} && mkdir -p ci/uitest/shots/${{ matrix.label }}
+          for f in /tmp/home-theme-shots/*.png; do sips -Z 1700 -s format jpeg -s formatOptions 80 "$f" --out "ci/uitest/shots/${{ matrix.label }}/$(basename "${f%.png}").jpg" >/dev/null || true; done
+          { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u; for l in test-*.log; do echo "== $l"; grep -E "Test Case.*(passed|failed)|error:|EXECUTE" "$l" | cut -c1-3000; done; } > ci/uitest/shots/${{ matrix.label }}/result.txt 2>/dev/null || true
+          git add -f ci/uitest/shots/${{ matrix.label }} && git commit -q -m "測試截圖 [skip ci]" && { for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done; }
       - run: test "$FAIL" = "0"
