@@ -585,13 +585,14 @@ final class ConsoleAPI {
         return .tool(message)
     }
 
-    /// 能不能用、最近的一串（thread＝nil）或指定的一串。message：送出那一句的編號（還不知道在哪一串時用）
+    /// 能不能用、最近的一串（thread＝nil）或指定的一串。message：送出那一句的編號（新的伺服器看它，舊的看 thread）
     func copilotState(thread: String? = nil, message: String? = nil) async throws -> CopilotStateDTO {
         var c = URLComponents(url: ConsoleConfig.baseURL.appending(path: "api/copilot"), resolvingAgainstBaseURL: false)!
         if let thread {
             c.queryItems = [URLQueryItem(name: "thread", value: thread)]
-        } else if let message {
-            c.queryItems = [URLQueryItem(name: "message", value: message)]
+        }
+        if let message {
+            c.queryItems = (c.queryItems ?? []) + [URLQueryItem(name: "message", value: message)]
         }
         let url = c.url!
         let (data, http) = try await send { URLRequest(url: url) }
