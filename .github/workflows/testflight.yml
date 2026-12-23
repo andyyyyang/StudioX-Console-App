@@ -21,6 +21,8 @@ on:
 # GitHub 給這個流程的 token 只能讀 repo（簽章、上傳用的是 App Store Connect 的金鑰，不需要 GitHub 的寫入權限）
 permissions:
   contents: read
+  # 看同一次執行裡哪一台 Mac 先排到
+  actions: read
 
 # 一次出一版（排隊，不取消正在上傳的）
 concurrency:
@@ -75,18 +77,34 @@ jobs:
   build:
     needs: prepare
     if: needs.prepare.outputs.ready == 'true'
-    # macos-26 常常排不到機器（12/23 連三次），先用 macos-15
-    runs-on: macos-15
+    # GitHub 的 Mac 有時排不到（等 15 分鐘就被取消）：幾種一起排，先排到的那台打包，後到的馬上讓開
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-15-intel]
+    continue-on-error: true
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     outputs:
       version: ${{ steps.meta.outputs.version }}
       build: ${{ steps.meta.outputs.build }}
+      uploaded: ${{ steps.upload.outputs.uploaded }}
     env:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
+      - name: 先排到的打包，後到的讓開
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sleep 6
+          first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=50" --jq \
+            '[.jobs[] | select((.name | startswith("build")) and (.runner_name // "") != "" and (.status == "in_progress" or .conclusion == "success"))] | sort_by(.started_at, .name) | .[0].name // ""')
+          echo "先排到的：$first"
+          [ -z "$first" ] || [ "$first" = "build (${{ matrix.os }})" ] || { echo "::notice::$first 已經在打包，這台讓開"; exit 1; }
+
       - uses: actions/checkout@v5
 
       - name: 選 Xcode（有 27 用 27，沒有就用最新的）
@@ -178,6 +196,7 @@ jobs:
           grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
 
       - name: 上傳到 App Store Connect
+        id: upload
         run: |
           set -o pipefail
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
@@ -208,6 +227,7 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/export.log" | grep -E "error|warning:|EXPORT (SUCCEEDED|FAILED)|[Uu]pload" || true
           grep -q "EXPORT SUCCEEDED" "$RUNNER_TEMP/export.log"
           echo "- 上傳好了，Apple 正在處理" >> "$GITHUB_STEP_SUMMARY"
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
 
       - name: 撤銷這一次的憑證、刪掉描述檔
         if: always() && steps.sign.outputs.cert_id != ''
@@ -224,7 +244,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: testflight-logs
+          name: testflight-logs-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/archive.log
             ${{ runner.temp }}/export.log
@@ -233,7 +253,7 @@ jobs:
   # 回到 Linux：等 Apple 處理好、寫「測試內容」、交給內部測試群組、寄 TestFlight 邀請（等待的時間不花 Mac 的分鐘數）
   finish:
     needs: [prepare, build]
-    if: needs.build.result == 'success'
+    if: always() && needs.build.outputs.uploaded == 'true'
     runs-on: ubuntu-latest
     # 等 Apple 處理最多 40 分鐘，[public] 再等測試版審核最多 40 分鐘
     timeout-minutes: 95
