@@ -284,6 +284,7 @@ final class AppModel {
         guard phase == .loading else { return }
         await loadMe()
         if DemoServer.screenshots { openDemoScreen() }
+        if DemoServer.screenshots { TestDrive.run(self) }
     }
 
     /// 示範模式的截圖：-demoTab、-demoRoute 打開指定的畫面
