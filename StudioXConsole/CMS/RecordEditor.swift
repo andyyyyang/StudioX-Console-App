@@ -582,11 +582,11 @@ struct RecordEditor: View {
             Rule()
             HStack(spacing: 10) {
                 if let url = (detail["publicUrl"]?.string).flatMap(URL.init(string:)) {
-                    Button("在網站上看 ↗") { openURL(url) }
+                    Button("在網站上看 ↗︎") { openURL(url) }
                         .buttonStyle(.brand(.ghost, size: .sm))
                 }
                 if let url = (detail["adminUrl"]?.string).flatMap(URL.init(string:)) {
-                    Button("在後台打開 ↗") { openURL(url) }
+                    Button("在後台打開 ↗︎") { openURL(url) }
                         .buttonStyle(.brand(.ghost, size: .sm))
                 }
                 Spacer()

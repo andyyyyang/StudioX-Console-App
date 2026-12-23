@@ -50,7 +50,7 @@ struct CloudAIConsentSheet: View {
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Button("隱私權政策 ↗") { openURL(URL(string: "https://studiox.tw/privacy")!) }
+                    Button("隱私權政策 ↗︎") { openURL(URL(string: "https://studiox.tw/privacy")!) }
                         .buttonStyle(.brand(.quiet, size: .sm))
                 }
                 .padding(.horizontal, 24)

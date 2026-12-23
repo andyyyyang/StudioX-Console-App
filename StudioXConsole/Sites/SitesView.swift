@@ -269,7 +269,7 @@ struct SiteHeader: View {
                         .buttonStyle(.brand(.primary, arrow: true))
                 }
                 if let url = site.url {
-                    Button { openURL(url) } label: { Text("看網站 ↗") }
+                    Button { openURL(url) } label: { Text("看網站 ↗︎") }
                         .buttonStyle(.brand(.ghost))
                 }
             }

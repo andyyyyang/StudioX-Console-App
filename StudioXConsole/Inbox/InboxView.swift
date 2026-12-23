@@ -797,7 +797,7 @@ struct InquiryView: View {
                     .buttonStyle(.brand(.ghost, size: .md))
             }
             if let admin = d["adminUrl"]?.string.flatMap(URL.init(string:)) {
-                Button { openURL(admin) } label: { Text("到後台 ↗") }
+                Button { openURL(admin) } label: { Text("到後台 ↗︎") }
                     .buttonStyle(.brand(.ghost, size: .md))
             }
         }

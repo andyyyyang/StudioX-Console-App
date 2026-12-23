@@ -362,7 +362,7 @@ private struct LineResultSheet: View {
                                         Text(d).textRole(.xs).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
                                     }
                                     if let url = step.linkURL {
-                                        Button("\(step.linkLabel ?? "打開") ↗") { openURL(url) }
+                                        Button("\(step.linkLabel ?? "打開") ↗︎") { openURL(url) }
                                             .buttonStyle(.brand(.quiet, size: .sm))
                                     }
                                 }
