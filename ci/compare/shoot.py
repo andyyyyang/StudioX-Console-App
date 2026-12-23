@@ -26,7 +26,7 @@ def go(name, args, wait, off=None, cold=False, look=''):
     print(name, look, time.strftime('%T'), flush=True)
 S('launch', dev, B, *lang); time.sleep(20)
 says = '有幾筆等出貨？|把林小涵那張標成已出貨'
-for look in ('light', 'dark'):
+for look in sys.argv[3:] or ('light', 'dark'):
     S('ui', dev, 'appearance', look)
     go('home', [], 13, look=look)
     go('inbox', ['-demoTab', 'inbox'], 8, look=look)

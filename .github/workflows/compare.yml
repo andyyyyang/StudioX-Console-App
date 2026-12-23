@@ -16,7 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: [before, after]
+        v: [after]
+        look: [light, dark]
     steps:
       - uses: actions/checkout@v5
         with: {fetch-depth: 1}
@@ -33,14 +34,15 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
       - name: 拍
         run: |
-          python3 ci/compare/shoot.py ${{ matrix.v }} build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
+          python3 ci/compare/shoot.py ${{ matrix.v }} build/Build/Products/Debug-iphonesimulator/StudioXConsole.app ${{ matrix.look }}
       - name: 提交截圖
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p /tmp/out && { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u > /tmp/out/build.txt; } || true
+          mkdir -p /tmp/out && { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u > /tmp/out/build-${{ matrix.look }}.txt; } || true
           git fetch -q --depth 1 origin claude/layout-offline-test
           git checkout -qf -B shots FETCH_HEAD
-          D=ci/compare/shots/${{ matrix.v }}; rm -rf $D; mkdir -p $D; cp /tmp/out/* $D/ 2>/dev/null || true
+          git config pull.rebase true
+          D=ci/compare/shots/${{ matrix.v }}; mkdir -p $D; cp /tmp/out/* $D/ 2>/dev/null || true
           git add -f $D && git commit -q -m "改前改後截圖 [skip ci]" && { for i in 1 2 3; do git push -q origin shots:claude/layout-offline-test && break; sleep 4; git pull -q --rebase origin claude/layout-offline-test; done; }
