@@ -96,7 +96,7 @@ def stop():
     first = log['stopped'] == 1 and not s['busy']; cmd('ask', '那前天呢？'); s = until(done, 40)
     ok('按停止真的停，馬上再問也可以', first and done(s) and users(s) == 2, s)
 def offline():
-    fresh(); os.system("pkill -f ci/leave/console.mjs"); time.sleep(1); cmd('ask', Q); time.sleep(4); s = st(); shot('offline'); 
+    fresh(); [os.kill(int(p), 9) for p in sh('lsof', '-ti', 'tcp:8787', '-sTCP:LISTEN').split()]; time.sleep(1); cmd('ask', Q); time.sleep(5); s = st(); shot('offline'); 
     subprocess.Popen(['node', 'ci/leave/console.mjs'], stdout=open('/tmp/console.log', 'a'), stderr=subprocess.STDOUT); time.sleep(3)
     ok('沒網路時問：一句話說清楚，不會之後自己送出', not s['busy'] and len(notes(s)) == 1 and '沒有網路' in notes(s)[0] and ctl()['log']['chat'] == 0, s)
 def old():
