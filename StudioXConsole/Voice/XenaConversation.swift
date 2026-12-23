@@ -92,6 +92,8 @@ final class XenaConversation {
     static let speechBudget = 90
     /// 指令：說完「好，打開訂單」就關掉語音、切過去
     @ObservationIgnored private var afterSpeaking: (() -> Void)?
+    /// 離開 App（切走、鎖螢幕）：麥克風、聲音都停，她的回答照樣在跑，回來再說
+    @ObservationIgnored private(set) var away = false
 
     init() {
         mouth.onIdle = { [weak self] in self?.mouthIdle() }
@@ -151,6 +153,7 @@ final class XenaConversation {
     /// 關掉語音（離開畫面、App 進背景）
     func end() {
         state = .off
+        away = false
         silence?.cancel()
         meter?.cancel()
         awaitingReply = false
@@ -181,6 +184,44 @@ final class XenaConversation {
             await ear.stop()
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
+    }
+
+    /// 切到別的 App、鎖螢幕：麥克風馬上關、她也不出聲；問到一半的不取消，回來接著說
+    func leave() {
+        guard state != .off, !away else { return }
+        away = true
+        silence?.cancel()
+        meter?.cancel()
+        if let micTurn { micVoice.end(micTurn) }
+        micTurn = nil
+        // 說到一半的那句不算（沒說完不會自己送出去）
+        heard = ""
+        mouth.stop()
+        if case .failed = state {} else { state = .paused }
+        Task {
+            await ear.stop()
+            guard away else { return }
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    /// 剛說完、手機還在聽懂那一句（還沒交給 Xena）：離開時也要讓它做完
+    var understanding: Bool { routing }
+
+    /// 回到 App：答好了就從還沒說的地方說，還在查就接著等；沒有在問什麼就停著，等你點一下再聽（不會自己打開麥克風）
+    func comeBack() {
+        guard away else { return }
+        away = false
+        guard state == .paused else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if let next = afterSpeaking {
+            afterSpeaking = nil
+            next()
+            return
+        }
+        guard awaitingReply else { return }
+        state = .thinking
+        sessionChanged()
     }
 
     /// 點一下水珠
@@ -216,6 +257,10 @@ final class XenaConversation {
     // MARK: 聽
 
     private func listen() async {
+        guard !away else {
+            state = .paused
+            return
+        }
         state = .preparing
         mouth.stop()
         heard = ""
@@ -226,6 +271,12 @@ final class XenaConversation {
         } catch {
             needsSettings = (error as? XenaEar.Failure) == .speechDenied
             state = .failed(error.localizedDescription)
+            return
+        }
+        guard !away else {
+            // 剛打開麥克風就離開了
+            await ear.stop()
+            state = .paused
             return
         }
         usesAnalyzer = ear.usesAnalyzer
@@ -298,6 +349,12 @@ final class XenaConversation {
         }
         routing = false
         // 等它的時候被打斷、關掉了
+        if away {
+            // 說完就離開了：照樣交給 Xena，回來再聽
+            send(text, answering: pendingAsk?.id)
+            state = .paused
+            return
+        }
         guard state == .thinking || (reacted && state == .speaking) else { return }
         if let intent {
             handle(intent, text: text, previous: previous, reacted: reacted)
@@ -544,7 +601,7 @@ final class XenaConversation {
 
     /// 對話有變（AppModel.xena.revision）：念新的句子、把她丟出來的東西放到畫面上、確認卡片決定了說結果
     func sessionChanged() {
-        guard state != .off, let session = model?.xena else { return }
+        guard state != .off, !away, let session = model?.xena else { return }
         let items = session.items
         let userIndex = items.lastIndex(where: { if case .user = $0 { true } else { false } })
         // 你在畫面上按了選項（不是用說的）：也是新的一輪
@@ -755,7 +812,7 @@ final class XenaConversation {
     }
 
     private func say(_ sentence: String) {
-        guard AppSettings.shared.speakReplies else { return }
+        guard AppSettings.shared.speakReplies, !away else { return }
         spokenLines.append(sentence)
         state = .speaking
         mouth.say(sentence)

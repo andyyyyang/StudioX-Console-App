@@ -107,6 +107,7 @@ struct RootView: View {
             switch phase {
             case .background:
                 model.lock.didLeave()
+                model.xena.left(expecting: model.conversation.understanding)
             case .active:
                 model.lock.didReturn()
                 // 剛鎖上才自動跳 Face ID；取消了就停在鎖定畫面，等他按「解鎖」或登出
@@ -116,6 +117,8 @@ struct RootView: View {
                 if model.phase == .ready {
                     Task {
                         await model.api.freshConnections()
+                        // 問到一半離開的：她在雲端答完了，或還在答，接回來
+                        model.xena.returned()
                         await model.push.refresh()
                     }
                 }
@@ -124,6 +127,10 @@ struct RootView: View {
             }
         }
         .task { await model.start() }
+        .onChange(of: model.phase) {
+            // App 被關掉前還在問的那一句
+            if model.phase == .ready { model.xena.returned() }
+        }
     }
 }
 

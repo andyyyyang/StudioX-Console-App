@@ -24,7 +24,7 @@ struct XenaChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        // 沒網路：標題下面已經說了，她照樣在手機上回
+                        // 沒網路：標題下面已經說了
                         if let problem = session.problem, Connection.shared.online {
                             Text(problem)
                                 .font(.system(size: 13))
@@ -70,7 +70,7 @@ struct XenaChatView: View {
                             Text("Xena")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
-                            Text(!Connection.shared.online ? "沒有網路・在手機上回答" : session.isBusy ? session.mood.label : (session.threadTitle ?? "你的店長"))
+                            Text(!Connection.shared.online ? (session.isBusy ? "沒有網路・連上就接著看" : "沒有網路") : session.isBusy ? session.mood.label : (session.threadTitle ?? "你的店長"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
@@ -94,6 +94,12 @@ struct XenaChatView: View {
             }
         }
         .task { await session.loadLatest() }
+        // 沒網路沒送出去的那一句：放回輸入框
+        .onChange(of: session.unsent, initial: true) {
+            guard let text = session.unsent else { return }
+            session.unsent = nil
+            if draft.isEmpty { draft = text }
+        }
     }
 
     /// 建議問的：正在看的網站、訂單排第一
@@ -368,44 +374,7 @@ struct ChatItemView: View {
             AskView(ask: ask, disabled: model.xena.isBusy) { answer in
                 model.xena.send(answer, answering: ask.id)
             }
-        case .held(let held):
-            HeldCard(held: held)
         }
-    }
-}
-
-/// 沒網路時記下來的一件事：還沒做。有網路時按「交給 Xena」才做，改東西照樣先出確認
-private struct HeldCard: View {
-    let held: HeldAsk
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let online = Connection.shared.online
-        VStack(alignment: .leading, spacing: 8) {
-            Text(online ? "有網路了・等你按" : "先記下來・還沒做")
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(Theme.muted)
-            Text(held.text)
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Theme.ink)
-            Text(online ? "要改東西的，做之前還是會先給你看。" : "這件要有網路才能做。連上之後會放在首頁，你按了才做，不會自己送出。")
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                Button("不用了") { model.xena.discard(held) }
-                    .buttonStyle(.brand(.ghost, size: .sm))
-                if online {
-                    Button("交給 Xena") { model.xena.release(held) }
-                        .buttonStyle(.brand(.primary, size: .sm))
-                }
-            }
-            .padding(.top, 2)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.surface, in: .rect(cornerRadius: Metric.xenaCard, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Metric.xenaCard, style: .continuous).strokeBorder(Theme.line) }
     }
 }
 

@@ -10,8 +10,6 @@ enum ChatItem: Identifiable, Equatable {
     case confirm(ConfirmCard)
     case cards(CardsItem)
     case ask(AskItem)
-    /// 沒網路時先記下來的（還沒做）
-    case held(HeldAsk)
 
     var id: String {
         switch self {
@@ -20,7 +18,6 @@ enum ChatItem: Identifiable, Equatable {
         case .confirm(let c): c.id
         case .cards(let c): c.id
         case .ask(let a): a.id
-        case .held(let h): h.id
         }
     }
 }
@@ -71,10 +68,28 @@ final class XenaSession {
     @ObservationIgnored var verify: ((String) async -> Bool)?
     /// 還沒同意用雲端 AI 時：先問（AppModel.withCloudAI），同意了才送
     @ObservationIgnored var askConsent: ((@escaping () -> Void) -> Void)?
-    /// 沒網路：在手機上回（AppModel 接到 XenaOffline）
-    @ObservationIgnored var offline: ((String) -> XenaOffline.Reply)?
     @ObservationIgnored private let api: ConsoleAPI
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// 第幾輪：停掉、換掉的那一輪收尾時，不要動到新的一輪
+    @ObservationIgnored private var turn = 0
+
+    /// 正在回答的那一句。App 被關掉也記得（只記編號，不記內容），再打開時去看答完了沒
+    private nonisolated struct Run: Codable {
+        /// 這一句的編號（別台裝置問的沒有）
+        var message: String?
+        var thread: String?
+    }
+
+    private static let runKey = "xena.run"
+    @ObservationIgnored private var run: Run? = UserDefaults.standard.data(forKey: XenaSession.runKey).flatMap { try? JSONDecoder().decode(Run.self, from: $0) } {
+        didSet { UserDefaults.standard.set(run.flatMap { try? JSONEncoder().encode($0) }, forKey: XenaSession.runKey) }
+    }
+    @ObservationIgnored private let background = BackgroundTime()
+    /// 在背景待太久被 iOS 暫停過：手上的連線不能用了
+    @ObservationIgnored private var suspended = false
+    @ObservationIgnored private var leftAt: Date?
+    /// 沒送出去的那一句：放回輸入框，不用重打
+    var unsent: String?
 
     init(api: ConsoleAPI) {
         self.api = api
@@ -105,11 +120,21 @@ final class XenaSession {
         guard !loaded else { return }
         loaded = true
         do {
+            // 上次問到一半 App 就被關掉了：接著那一串
+            if run != nil {
+                resume()
+                return
+            }
             let state = try await api.copilotState()
             problem = state.problem
             // 從別的頁面「問 Xena」已經開始新的一句了：不要用舊的那串蓋掉
             guard items.isEmpty, !isBusy else { return }
             apply(thread: state.thread)
+            // 那一串還在回答（別台裝置問的）：接著看
+            if state.running == true, let id = state.thread?.id {
+                run = Run(message: nil, thread: id)
+                resume()
+            }
         } catch {
             problem = error.localizedDescription
             // 下次打開再試
@@ -120,7 +145,12 @@ final class XenaSession {
     func open(thread id: String) async {
         stop()
         do {
-            apply(thread: try await api.copilotState(thread: id).thread)
+            let state = try await api.copilotState(thread: id)
+            apply(thread: state.thread)
+            if state.running == true {
+                run = Run(message: nil, thread: id)
+                resume()
+            }
         } catch {
             items.append(.notice(id: newID("notice"), text: error.localizedDescription))
         }
@@ -151,6 +181,8 @@ final class XenaSession {
     func reset() {
         queue = []
         newThread()
+        run = nil
+        unsent = nil
         threads = []
         problem = nil
         loaded = false
@@ -183,10 +215,6 @@ final class XenaSession {
     func send(_ text: String, answering: String? = nil, onStart: (() -> Void)? = nil) {
         let message = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !message.isEmpty else { return }
-        if !Connection.shared.online, let offline {
-            answerOffline(message, offline(message))
-            return
-        }
         guard AppSettings.shared.cloudAIAllowed else {
             askConsent?({ [weak self] in self?.send(text, answering: answering, onStart: onStart) })
             return
@@ -206,55 +234,209 @@ final class XenaSession {
         items.append(.user(id: newID("user"), text: message))
         phase = .thinking
         bump()
-        let stream = api.copilotChat(message: message, thread: threadID, answering: answering)
+        turn += 1
+        let mine = turn
+        let id = UUID().uuidString.lowercased()
+        // 示範模式的回答在手機上，不用接
+        run = DemoServer.enabled ? nil : Run(message: id, thread: threadID)
         task = Task { [weak self] in
-            do {
-                for try await event in stream {
-                    self?.apply(event)
-                }
-            } catch is CancellationError {
-                // 使用者按了停止
-            } catch {
-                self?.items.append(.notice(id: newID("notice"), text: error.localizedDescription))
-            }
-            self?.finish()
+            await self?.ask(message, id: id, answering: answering, turn: mine)
+            self?.finish(turn: mine)
         }
     }
 
-    /// 沒網路的一句：手機上能做的馬上做，其他的記下來（不會自己送出）
-    private func answerOffline(_ message: String, _ reply: XenaOffline.Reply) {
-        items.append(.user(id: newID("user"), text: message))
-        switch reply {
-        case .say(let text):
-            items.append(.assistant(id: newID("local"), text: text))
-        case .open(let text, let action):
-            items.append(.assistant(id: newID("local"), text: text))
-            Task {
-                try? await Task.sleep(for: .milliseconds(500))
-                action()
+    /// 問一句、聽她回答。聽到一半斷線：她在雲端照樣答完，去把結果接回來（不重送）
+    private func ask(_ message: String, id: String, answering: String?, turn mine: Int) async {
+        // 剛按停止又馬上問：上一句還在收尾，等一下再送（那一句沒有開始，重送不會重複）
+        for attempt in 0..<12 {
+            var ended = false
+            do {
+                for try await event in api.copilotChat(message: message, id: id, thread: threadID, answering: answering) {
+                    guard turn == mine else { return }
+                    if case .done = event { ended = true }
+                    if case .error = event { ended = true }
+                    apply(event)
+                }
+                guard turn == mine, !Task.isCancelled else { return }
+                if !ended { await follow(turn: mine) }
+                return
+            } catch is CancellationError {
+                return
+            } catch APIError.refused("running", _) where attempt < 11 {
+                try? await Task.sleep(for: .milliseconds(800))
+                guard turn == mine, !Task.isCancelled else { return }
+            } catch APIError.dropped, APIError.refused("duplicate", _) {
+                guard turn == mine else { return }
+                await follow(turn: mine)
+                return
+            } catch APIError.offline {
+                guard turn == mine else { return }
+                notSent(message, answering: answering)
+                return
+            } catch {
+                guard turn == mine else { return }
+                notice(error.localizedDescription)
+                return
             }
-        case .hold:
-            items.append(.held(HeldAsk(id: newID("held"), text: message, at: .now)))
         }
+    }
+
+    /// 沒有網路，這一句還沒送出去：說清楚，字放回輸入框。不會等有網路時自己送出
+    private func notSent(_ message: String, answering: String?) {
+        if let answering, let i = items.firstIndex(where: { $0.id == answering }), case .ask(var ask) = items[i] {
+            ask.answer = nil
+            items[i] = .ask(ask)
+        }
+        unsent = message
+        notice("現在沒有網路，這一句還沒送出去。連上之後再送一次就好。")
+    }
+
+    private func notice(_ text: String) {
+        items.append(.notice(id: newID("notice"), text: text))
         bump()
     }
 
-    /// 記下來的那一件：有網路了，他按了才交給 Xena
-    func release(_ held: HeldAsk) {
-        guard Connection.shared.online else { return }
-        items.removeAll { $0.id == held.id }
-        send(held.text)
+    // MARK: 離開 App、回來
+
+    /// 切到別的 App、鎖螢幕。expecting：馬上就要問一句（用說的剛說完）
+    func left(expecting: Bool = false) {
+        leftAt = .now
+        guard isBusy || expecting || !deciding.isEmpty else { return }
+        background.begin { [weak self] in self?.suspended = true }
     }
 
-    func discard(_ held: HeldAsk) {
-        items.removeAll { $0.id == held.id }
+    /// 回到 App（或剛打開）：被暫停過的連線不能用了，直接去看答到哪裡
+    func returned() {
+        background.end()
+        let away = leftAt.map { Date.now.timeIntervalSince($0) } ?? 0
+        leftAt = nil
+        if suspended || away > 30 {
+            suspended = false
+            if isBusy, run != nil {
+                task?.cancel()
+                phase = .idle
+            }
+        }
+        resume()
+    }
+
+    /// 還有一句沒看到結果：接回來
+    private func resume() {
+        guard !isBusy, run != nil else { return }
+        turn += 1
+        let mine = turn
+        phase = .thinking
+        bump()
+        task = Task { [weak self] in
+            await self?.follow(turn: mine)
+            self?.finish(turn: mine)
+        }
+    }
+
+    /// 看她答到哪裡，直到答完。內容都從伺服器拿，這裡不會再問一次
+    private func follow(turn mine: Int) async {
+        var missing = 0
+        var failed = 0
+        while turn == mine, !Task.isCancelled, let run {
+            do {
+                let state = try await api.copilotState(thread: run.thread, message: run.message)
+                guard turn == mine, !Task.isCancelled else { return }
+                problem = state.problem
+                failed = 0
+                guard let running = state.running else {
+                    // 舊的伺服器：一斷線就停了
+                    if run.thread != nil { show(state.thread, running: false) }
+                    notice("離開 App 的時候斷掉了，這一句沒有答完，請再問一次。")
+                    return
+                }
+                if let thread = state.thread {
+                    loaded = true
+                    if run.thread == nil { self.run?.thread = thread.id }
+                    show(thread, running: running)
+                    if !running {
+                        if case .user? = thread.view.last {
+                            notice(state.runError ?? "這一句沒有答完，請再問一次。")
+                        } else if let error = state.runError {
+                            notice(error)
+                        }
+                        return
+                    }
+                } else {
+                    // 剛送到、還沒開始：等一下再看；一直沒有就是沒送到
+                    missing += 1
+                    if missing >= 4 {
+                        if items.isEmpty, let latest = try? await api.copilotState() {
+                            guard turn == mine else { return }
+                            loaded = true
+                            apply(thread: latest.thread)
+                        }
+                        notice("上一句沒有送出去，請再問一次。")
+                        return
+                    }
+                }
+            } catch APIError.offline, APIError.dropped {
+                failed += 1
+            } catch is CancellationError {
+                return
+            } catch {
+                guard turn == mine, !Task.isCancelled else { return }
+                notice(error.localizedDescription)
+                return
+            }
+            try? await Task.sleep(for: failed > 1 ? .seconds(2) : .seconds(1))
+        }
+    }
+
+    /// 伺服器上這一串的樣子接到畫面上：同一輪只換最後一句問題後面的，已經在畫面上的字不會跳
+    private func show(_ thread: ThreadDTO?, running: Bool) {
+        guard let thread else { return }
+        let asked = items.lastIndex { if case .user = $0 { true } else { false } }
+        let start = thread.view.lastIndex { if case .user = $0 { true } else { false } }
+        guard let asked, let start, threadID == nil || threadID == thread.id else {
+            apply(thread: thread)
+            phase = running ? .thinking : phase
+            return
+        }
+        threadID = thread.id
+        threadTitle = thread.title
+        let old = items[items.index(after: asked)...].compactMap { item -> (id: String, text: String)? in
+            if case .assistant(let id, let text) = item { (id, text) } else { nil }
+        }
+        var tail: [ChatItem] = []
+        var spoken = 0
+        for item in thread.view[thread.view.index(after: start)...] {
+            switch item {
+            case .assistant(var text):
+                let id = spoken < old.count ? old[spoken].id : newID("assistant")
+                // 進度每秒存一次，可能比已經聽到的少幾個字
+                if running, spoken < old.count, old[spoken].text.hasPrefix(text) { text = old[spoken].text }
+                spoken += 1
+                tail.append(.assistant(id: id, text: text))
+            case .tool(let t): tail.append(.tool(t))
+            case .confirm(let c): tail.append(.confirm(c))
+            case .cards(let c): tail.append(.cards(c))
+            case .ask(let a): tail.append(.ask(a))
+            case .user, .unknown: break
+            }
+        }
+        let next = Array(items[...asked]) + tail
+        if running {
+            if case .assistant? = tail.last { phase = .speaking } else { phase = .thinking }
+        }
+        guard next != items else { return }
+        items = next
         bump()
     }
 
     func stop() {
         task?.cancel()
         task = nil
-        if isBusy { finish() }
+        guard isBusy else { return }
+        // 她在雲端跑，斷線不會停：說一聲
+        if let message = run?.message {
+            Task { [api] in await api.copilotStop(message: message) }
+        }
+        finish(turn: turn)
     }
 
     private func apply(_ event: CopilotEvent) {
@@ -262,6 +444,7 @@ final class XenaSession {
         case .thread(let id, let title):
             threadID = id
             threadTitle = title
+            run?.thread = id
         case .text(let chunk):
             phase = .speaking
             if case .assistant(let id, let text)? = items.last {
@@ -292,7 +475,12 @@ final class XenaSession {
         bump()
     }
 
-    private func finish() {
+    private func finish(turn mine: Int) {
+        // 已經換成別的一輪了（按了停止又問、回來重新接上）
+        guard turn == mine else { return }
+        turn += 1
+        run = nil
+        if deciding.isEmpty { background.end() }
         let wasWorking = isBusy
         phase = hasPendingConfirm ? .waitingForYou : .idle
         if wasWorking { pulse += 1 }
@@ -338,13 +526,37 @@ final class XenaSession {
                     pulse += 1
                     onDidWrite?()
                 }
+            } catch APIError.dropped, APIError.refused("busy", _) {
+                await settle(cardID)
             } catch {
                 update(card: cardID) { $0.result = error.localizedDescription }
             }
             deciding.remove(cardID)
+            if !isBusy { background.end() }
             phase = hasPendingConfirm ? .waitingForYou : .idle
             bump()
         }
+    }
+
+    /// 按了確認之後斷線：可能已經做了。去看那張卡片現在的樣子，不重送
+    private func settle(_ cardID: String) async {
+        guard let thread = threadID else { return }
+        for _ in 0..<12 {
+            if let state = try? await api.copilotState(thread: thread) {
+                for item in state.thread?.view ?? [] {
+                    if case .confirm(let card) = item, card.id == cardID, card.status != .pending {
+                        replace(card: cardID, with: card)
+                        if card.status == .done {
+                            pulse += 1
+                            onDidWrite?()
+                        }
+                        return
+                    }
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(1500))
+        }
+        update(card: cardID) { $0.result = "剛剛連線斷了，還看不到結果。再按一次也不會做兩次。" }
     }
 
     private func update(tool id: String, _ change: (inout ToolRecord) -> Void) {

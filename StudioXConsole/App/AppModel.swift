@@ -224,10 +224,6 @@ final class AppModel {
         xena.askConsent = { [weak self] action in
             self?.withCloudAI(action)
         }
-        xena.offline = { [weak self] text in
-            guard let self else { return .hold }
-            return XenaOffline.reply(to: text, model: self)
-        }
         push.api = api
         conversation.attach(self)
         conversation.mouth.fetchCloud = { [api] text in
