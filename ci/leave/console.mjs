@@ -3,7 +3,7 @@ import http from 'node:http'
 import { randomUUID } from 'node:crypto'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const threads = new Map(), msgs = new Map(), runs = new Map(), stops = new Set(), doing = new Set(), socks = new Set()
-const cfg = { seconds: 12, old: false, confirmMs: 3000 }
+const cfg = { seconds: 12, route: 0, old: false, confirmMs: 3000 }
 const log = { chat: 0, dup: 0, busy: 0, executed: 0, stopped: 0, finished: 0, drops: 0, hits: [] }
 const LINES = ['昨天晨麥手作有 **9 筆訂單**，', '收款 NT$14,820，', '比前天多 2 筆。\n\n', '- 手工蛋捲禮盒 ×6\n', '- 海鹽奶油酥 ×4\n', '- 抹茶夾心 ×3\n\n', '還有 **2 筆還沒出貨**：', '林小姐的蛋捲禮盒、', 'Kevin 的公司禮品。', '都是今天下午要交給黑貓的。', '\n\n要不要我先把出貨單準備好？', '（答完了）']
 const json = (rs, code, body) => { rs.writeHead(code, { 'content-type': 'application/json' }); rs.end(JSON.stringify(body)) }
@@ -41,9 +41,10 @@ http.createServer(async (rq, rs) => {
     if (!cfg.old && msgs.has(id)) { log.dup++; return json(rs, 409, { error: '這一句已經送到了', code: 'duplicate', threadId: msgs.get(id) }) }
     if (!cfg.old && runs.has(body.threadId)) { log.busy++; return json(rs, 409, { error: 'Xena 還在回答上一句', code: 'running' }) }
     log.chat++
+    let closed = false; rs.on('close', () => { closed = true; socks.delete(rq.socket) }); socks.add(rq.socket)
     let t = threads.get(body.threadId); if (!t) { t = { id: randomUUID(), title: body.message.slice(0, 40), view: [] }; threads.set(t.id, t) }
+    msgs.set(id, ''); if (cfg.route) await sleep(cfg.route)
     msgs.set(id, t.id); runs.set(t.id, id)
-    let closed = false; rs.on('close', () => { closed = true; socks.delete(rs.socket) }); socks.add(rs.socket)
     rs.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8' }); rs.write(': stream\n\n')
     const emit = (e) => { if (!closed) rs.write(`data: ${JSON.stringify(e)}\n\n`) }
     emit({ type: 'thread', id: t.id, title: t.title })
@@ -53,7 +54,7 @@ http.createServer(async (rq, rs) => {
   if (p === '/api/copilot/confirm') {
     const card = [...threads.values()].flatMap((t) => t.view).find((v) => v.kind === 'confirm' && v.id === body.id)
     if (doing.has(body.id)) return json(rs, 409, { error: '這個確認正在執行，等一下就好', code: 'busy' })
-    socks.add(rs.socket); rs.on('close', () => socks.delete(rs.socket))
+    socks.add(rq.socket); rs.on('close', () => socks.delete(rq.socket))
     if (card.status === 'pending') { doing.add(body.id); log.executed++; await sleep(cfg.confirmMs); Object.assign(card, { status: body.decision === 'approve' ? 'done' : 'cancelled', result: '已標成已出貨' }); doing.delete(body.id) }
     const { kind, ...c } = card; return json(rs, 200, { card: c })
   }
@@ -61,7 +62,7 @@ http.createServer(async (rq, rs) => {
   if (p === '/api/copilot') {
     const m = cfg.old ? null : url.searchParams.get('message'), th = url.searchParams.get('thread')
     const t = m ? threads.get(msgs.get(m)) ?? null : th ? threads.get(th) ?? null : latest()
-    return json(rs, 200, { problem: null, quota: null, auto: true, thread: t, ...(cfg.old ? {} : { running: !!t && runs.has(t.id), runError: null }) })
+    return json(rs, 200, { problem: null, quota: null, auto: true, thread: t, ...(cfg.old ? {} : { running: (m && msgs.get(m) === '') || (!!t && runs.has(t.id)), runError: null }) })
   }
   json(rs, 404, { error: 'not found' })
 }).listen(8787, '127.0.0.1', () => console.log('假 console 開好了'))

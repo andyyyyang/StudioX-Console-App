@@ -38,7 +38,7 @@ def launch(kill=False):
     if kill: S('terminate', dev, B)
     S('launch', dev, B, '-demo', '-fakeConsole', '-AppleLanguages', '(zh-Hant)', '-AppleLocale', 'zh_TW')
 def fresh(**cfg):
-    ctl(reset=True, cfg={'seconds': 12, 'old': False, 'confirmMs': 3000, **cfg})
+    ctl(reset=True, cfg={'seconds': 12, 'route': 0, 'old': False, 'confirmMs': 3000, **cfg})
     S('terminate', dev, B); S('spawn', dev, 'defaults', 'delete', B, 'xena.run')
     launch(); until(lambda s: s['at'] and time.time() - s['at'] < 1.5, 40); time.sleep(4)
 away = lambda: S('launch', dev, 'com.apple.Preferences')
@@ -70,6 +70,9 @@ def long():
     away(); time.sleep(48); last = st(fresh=False)['at']; paused = time.time() - last; ctl(drop=True)
     back(); s = until(lambda s: len(said(s)) > len(before) + 5, 8); mid = said(s); shot('long-1-back'); running = s['busy']; s = until(done, 60); shot('long-2-done')
     ok('切出去 48 秒，回來還在答', done(s) and one(s) and s['pid'] == pid and running and len(mid) > len(before), s, {'被 iOS 暫停了幾秒': round(paused, 1)})
+def early():
+    fresh(); cmd('ask', Q); s = until(done); ctl(cfg={'route': 6000}); cmd('ask', '那前天呢？'); time.sleep(2); away(); time.sleep(1); ctl(drop=True); time.sleep(1); back(); time.sleep(1.5); mid = st(); s = until(lambda s: done(s) and said(s).count(END) == 2, 40)
+    ok('第二句剛送出就離開、斷線：不拿上一個回答充當', mid['busy'] and said(s).count(END) == 2 and users(s) == 2 and not notes(s), s)
 def longdone():
     fresh(seconds=25); cmd('ask', Q); until(lambda s: len(said(s)) > 5); away(); time.sleep(5); ctl(drop=True); time.sleep(45); back(); t0 = time.time(); s = until(done, 20)
     ok('切出去 50 秒，回來已經答完', done(s) and one(s), s, {'回來幾秒看到': round(time.time() - t0, 1)})
@@ -109,7 +112,7 @@ def looks():
             if name == 'off-home': open('/tmp/sx-net.txt', 'w').write('off'); time.sleep(5)
             shot(f'{name}-{look}')
     open('/tmp/sx-net.txt', 'w').write('on')
-G = {'d': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old]}
+G = {'d': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old, early]}
 for f in G[group]:
     try: f()
     except Exception as e: results.append({'name': f.__name__, 'ok': False, 'error': repr(e)}); print('✗', f.__name__, repr(e), flush=True); json.dump(results, open(f'{OUT}/results-{group}.json', 'w'), ensure_ascii=False, indent=1)
