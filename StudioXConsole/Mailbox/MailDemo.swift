@@ -1,7 +1,7 @@
 import Foundation
 
 /// 示範模式的信箱（假的人、假的店；見 DemoServer.swift）
-enum MailDemo {
+nonisolated enum MailDemo {
     private struct Mail {
         var id, who, address, subject, preview: String
         var hours: Double
