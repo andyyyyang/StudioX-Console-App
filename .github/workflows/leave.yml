@@ -44,3 +44,4 @@ jobs:
           D=ci/leave/shots; mkdir -p $D; cp /tmp/out/* $D/ 2>/dev/null || true
           git add -f $D && git commit -q -m "測試結果 [skip ci]" && { for i in 1 2 3; do git push -q origin shots:claude/xena-leave-test && break; sleep 4; git pull -q --rebase origin claude/xena-leave-test; done; }
 # 再排一次
+# 最後版本
