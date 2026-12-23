@@ -1,0 +1,53 @@
+# 只在測試分支：把 App 每一頁走一遍、關網路再走一遍，截圖提交回測試分支
+name: App 走一遍
+on:
+  push:
+    branches: [claude/app-walk-test]
+permissions:
+  contents: write
+concurrency:
+  group: app-walk
+  cancel-in-progress: true
+jobs:
+  walk:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {label: light, look: light, type: iPhone-17-Pro, spare: iPhone-16-Pro}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode、模擬器
+        run: |
+          xcodebuild -version
+          echo "SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)" >> "$GITHUB_ENV"
+          rt=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;print([r for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS' and r['isAvailable']][-1]['identifier'])")
+          T=com.apple.CoreSimulator.SimDeviceType
+          echo "DEV=$(xcrun simctl create t1 $T.${{ matrix.type }} "$rt" || xcrun simctl create t1 $T.${{ matrix.spare }} "$rt")" >> "$GITHUB_ENV"
+      - name: 編譯 App
+        run: |
+          set -o pipefail
+          xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET="$SIM_SDK" 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: 走一遍
+        run: |
+          mkdir -p /tmp/walk-shots
+          xcodebuild build-for-testing -project ci/walk/WalkUITests.xcodeproj -scheme WalkUITests -destination "id=$DEV" -derivedDataPath uibuild 2>&1 | tail -20
+          xcrun simctl boot "$DEV" || true; xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl ui "$DEV" appearance ${{ matrix.look }}
+          xcrun simctl status_bar "$DEV" override --time "9:41" --batteryState charged --batteryLevel 100 || true
+          xcrun simctl install "$DEV" build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
+          TEST_RUNNER_SHOT_LABEL=${{ matrix.label }} xcodebuild test-without-building -project ci/walk/WalkUITests.xcodeproj -scheme WalkUITests -destination "id=$DEV" -derivedDataPath uibuild 2>&1 | tee test.log | grep -E "Test Case.*(passed|failed)|error:" || true
+      - name: 截圖提交回測試分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          D=ci/walk/shots/${{ matrix.label }}
+          rm -rf $D && mkdir -p $D
+          for f in /tmp/walk-shots/*.png; do sips -Z 1400 -s format jpeg -s formatOptions 80 "$f" --out "$D/$(basename "${f%.png}").jpg" >/dev/null || true; done
+          { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u; grep -E "Test Case.*(passed|failed)|error:|EXECUTE" test.log | cut -c1-1500; } > $D/result.txt 2>/dev/null || true
+          git add -f $D && git commit -q -m "走一遍的截圖 [skip ci]" && { for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done; }

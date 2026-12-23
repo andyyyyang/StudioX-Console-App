@@ -1,0 +1,22 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+		AA0000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WalkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = WalkUITests; sourceTree = "<group>"; };
+		AA0000000000000000000003 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AA0000000000000000000004 = {isa = PBXGroup; children = (AA0000000000000000000002, AA0000000000000000000005); sourceTree = "<group>"; };
+		AA0000000000000000000005 = {isa = PBXGroup; children = (AA0000000000000000000001); name = Products; sourceTree = "<group>"; };
+		AA0000000000000000000006 = {isa = PBXNativeTarget; buildConfigurationList = AA000000000000000000000C; buildPhases = (AA0000000000000000000007, AA0000000000000000000003); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (AA0000000000000000000002); name = WalkUITests; productName = WalkUITests; productReference = AA0000000000000000000001; productType = "com.apple.product-type.bundle.ui-testing"; };
+		AA0000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AA0000000000000000000008 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; }; buildConfigurationList = AA000000000000000000000B; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base); mainGroup = AA0000000000000000000004; minimizedProjectReferenceProxies = 1; preferredProjectObjectVersion = 77; productRefGroup = AA0000000000000000000005; projectDirPath = ""; projectRoot = ""; targets = (AA0000000000000000000006); };
+		AA0000000000000000000009 = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 26.0; ONLY_ACTIVE_ARCH = YES; }; name = Debug; };
+		AA000000000000000000000A = {isa = XCBuildConfiguration; buildSettings = {CODE_SIGN_STYLE = Automatic; GENERATE_INFOPLIST_FILE = YES; PRODUCT_BUNDLE_IDENTIFIER = tw.studiox.console.walk; PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
+		AA000000000000000000000B = {isa = XCConfigurationList; buildConfigurations = (AA0000000000000000000009); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+		AA000000000000000000000C = {isa = XCConfigurationList; buildConfigurations = (AA000000000000000000000A); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug; };
+	};
+	rootObject = AA0000000000000000000008;
+}

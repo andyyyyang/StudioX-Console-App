@@ -118,7 +118,12 @@ final class ConsoleAPI {
     /// 讀資料的請求（GET、查詢的工具）連線斷了、逾時：多半是 App 放著一陣子、舊的連線已經死了（下拉重新整理第一次逾時、第二次才好）——
     /// 第一次只等 15 秒，換一條新的連線馬上再試一次，不讓你看到錯誤。寫入的不重送（避免做兩次）。
     private func send(retryable: Bool? = nil, _ makeRequest: () throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
-        if DemoServer.enabled { return DemoServer.respond(to: try makeRequest()) }
+        if DemoServer.enabled {
+            let request = try makeRequest()
+            let canRetry = retryable ?? ((request.httpMethod ?? "GET") == "GET")
+            try await NetSwitch.pass(retry: canRetry)
+            return DemoServer.respond(to: request)
+        }
         var refreshedToken = false
         var reconnected = false
         while true {
@@ -630,6 +635,10 @@ final class ConsoleAPI {
             let reply = DemoServer.copilotReply(message)
             return AsyncThrowingStream { continuation in
                 let task = Task {
+                    do { try await NetSwitch.stream() } catch {
+                        continuation.finish(throwing: error)
+                        return
+                    }
                     try? await Task.sleep(for: .milliseconds(500))
                     continuation.yield(.text(reply))
                     continuation.yield(.done)
@@ -681,5 +690,25 @@ final class ConsoleAPI {
             return bytes
         }
         throw APIError.unauthorized
+    }
+}
+
+/// 只在測試分支：照 /tmp/studiox-net.txt 模擬沒網路（off）、很慢（slow：每個請求 20 秒，讀取第一次等 15 秒就重試），
+/// 丟出去的錯和 send／openStream 真的遇到時一樣
+nonisolated enum NetSwitch {
+    static var mode: String { ((try? String(contentsOfFile: "/tmp/studiox-net.txt", encoding: .utf8)) ?? "on").trimmingCharacters(in: .whitespacesAndNewlines) }
+    static func pass(retry: Bool) async throws {
+        switch mode {
+        case "off": throw APIError.offline
+        case "slow": try await Task.sleep(for: .seconds(retry ? 35 : 20))
+        default: break
+        }
+    }
+    static func stream() async throws {
+        switch mode {
+        case "off": throw URLError(.notConnectedToInternet, userInfo: [NSLocalizedDescriptionKey: "The Internet connection appears to be offline."])
+        case "slow": try await Task.sleep(for: .seconds(30))
+        default: break
+        }
     }
 }
