@@ -78,6 +78,7 @@ final class XenaSession {
         /// 這一句的編號（別台裝置問的沒有）
         var message: String?
         var thread: String?
+        var at = Date.now
     }
 
     private static let runKey = "xena.run"
@@ -93,6 +94,8 @@ final class XenaSession {
 
     init(api: ConsoleAPI) {
         self.api = api
+        // 放了大半天的不用接了：對話紀錄裡看得到
+        if let run, Date.now.timeIntervalSince(run.at) > 12 * 3600 { self.run = nil }
     }
 
     var isBusy: Bool { phase == .thinking || phase == .speaking }
