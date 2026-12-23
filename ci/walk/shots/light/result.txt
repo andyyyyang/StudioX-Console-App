@@ -1,0 +1,7 @@
+** BUILD SUCCEEDED **
+Test Case '-[WalkUITests.WalkUITests test1Walk]' passed (763.893 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/walk/WalkUITests/WalkUITests.swift:51: error: -[WalkUITests.WalkUITests test2Offline] : XCTAssertTrue failed - 找不到 訂單
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/walk/WalkUITests/WalkUITests.swift:51: error: -[WalkUITests.WalkUITests test2Offline] : XCTAssertTrue failed - 找不到 收件匣
+Test Case '-[WalkUITests.WalkUITests test2Offline]' failed (141.912 seconds).
+Test Case '-[WalkUITests.WalkUITests test3Slow]' passed (47.249 seconds).
+** TEST EXECUTE FAILED **
