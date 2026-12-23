@@ -115,7 +115,7 @@ def looks():
             if name == 'off-home': open('/tmp/sx-net.txt', 'w').write('off'); time.sleep(5)
             shot(f'{name}-{look}')
     open('/tmp/sx-net.txt', 'w').write('on')
-G = {'f': [short, dropped, long, stop, longdone, old], 'f2': [long, short, dropped, stop, old, longdone], 'e': [looks, voice, early], 'd': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old, early]}
+G = {'f3': [long, short, stop], 'f4': [dropped, longdone, old], 'f': [short, dropped, long, stop, longdone, old], 'f2': [long, short, dropped, stop, old, longdone], 'e': [looks, voice, early], 'd': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old, early]}
 for f in G[group]:
     try: f()
     except Exception as e: results.append({'name': f.__name__, 'ok': False, 'error': repr(e)}); print('✗', f.__name__, repr(e), flush=True); json.dump(results, open(f'{OUT}/results-{group}.json', 'w'), ensure_ascii=False, indent=1)
