@@ -382,7 +382,7 @@ private struct HomeThemeSheet: View {
     }
 
     private func note(pinned: Bool) -> String {
-        if !canEdit { return "你的職能只能查看，要換主題請找店長或負責人。" }
+        if !canEdit { return "你的職能只能查看，要換主題請找負責人。" }
         if pinned { return "現在是直接掛上的，要換掉就回上一頁按「改回自動」。" }
         if draft != nil { return "先儲存或取消日期，才能直接掛上。" }
         return "先看樣子只有你看得到。直接掛上之後，客人的首頁一分鐘內就會換，日期到了也不會自己換，直到你改回自動。"
