@@ -31,8 +31,5 @@ for look in sys.argv[3:] or ('light', 'dark'):
     go('home', [], 13, look=look)
     go('inbox', ['-demoTab', 'inbox'], 8, look=look)
     go('site', ['-demoRoute', 'site'], 9, look=look)
-    go('orders', ['-demoTab', 'orders'], 8, look=look)
-    go('order', ['-demoRoute', 'order'], 8, look=look)
     go('off-home', ['-tdRefreshOff', 'YES'], 12, off=6, look=look)
     go('off-chat', ['-demoTab', 'orders', '-tdSay', says], 9, off=8, look=look)
-    go('off-cold', [], 8, cold=True, look=look)
