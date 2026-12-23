@@ -76,13 +76,17 @@ struct SiteFigures: View {
                     Spacer()
                     if report == nil && ops == nil && error == nil { ProgressView().controlSize(.mini) }
                 }
-                HStack(alignment: .top, spacing: 12) {
+                // 數字長短不一（NT$7.7萬、2,047）：中間平均留白，不會黏在一起
+                HStack(alignment: .top, spacing: 0) {
                     if site.hasOrders {
                         figure(ops.map { ntdShort(cents: $0.revenueCents) }, "收款", .report(site: site.id))
+                        Spacer(minLength: 12)
                         figure(ops.map { "\($0.createdTotal)" }, "訂單", .report(site: site.id))
                     }
                     if site.hasTraffic {
+                        if site.hasOrders { Spacer(minLength: 12) }
                         figure(report.map { $0.visitors.formatted() }, "訪客", .traffic(site: site.id))
+                        Spacer(minLength: 12)
                         figure(report.map { "\($0.live)" }, "在線", .traffic(site: site.id), live: (report?.live ?? 0) > 0)
                     }
                 }
@@ -111,7 +115,7 @@ struct SiteFigures: View {
                     .textRole(.xs)
                     .foregroundStyle(Theme.muted)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minWidth: 52, minHeight: 44, alignment: .leading)
             .contentShape(.rect)
         }
         .buttonStyle(.press)

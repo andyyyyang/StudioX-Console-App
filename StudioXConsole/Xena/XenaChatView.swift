@@ -24,7 +24,8 @@ struct XenaChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        if let problem = session.problem {
+                        // 沒網路：標題下面已經說了，她照樣在手機上回
+                        if let problem = session.problem, Connection.shared.online {
                             Text(problem)
                                 .font(.system(size: 13))
                                 .foregroundStyle(Theme.muted)

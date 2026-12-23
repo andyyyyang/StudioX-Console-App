@@ -181,7 +181,7 @@ struct XenaHomeView: View {
             }
             .buttonStyle(.press)
             .accessibilityLabel("問問Xena")
-            .padding(.top, regular ? 36 : -36)
+            .padding(.top, regular ? 36 : -26)
             // 光很大：畫在日期、招呼後面，不蓋到字
             .zIndex(-1)
 
