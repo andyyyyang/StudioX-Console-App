@@ -43,7 +43,7 @@ enum AttachmentFetch {
             }
         }
         if let ref {
-            let r = try await api.tool("get", site: site, ["entity": "support_attachment", "id": .string(ref)])
+            let r = try await api.tool("get", site: site, ["entity": .string(ref.contains("/") ? "mail_attachment" : "support_attachment"), "id": .string(ref)])
             if let b64 = r["content"]?.string, let data = Data(base64Encoded: b64), !data.isEmpty { return data }
             throw AttachmentError.empty
         }
