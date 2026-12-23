@@ -55,12 +55,14 @@ final class HomeThemeUITests: XCTestCase {
     private func any(_ s: String) -> XCUIElement { text(s) }
     private func button(_ s: String) -> XCUIElement { app.buttons[s].firstMatch }
     private func row(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
+    /// 失敗時把畫面上的字印成一行
+    private var labels: String { app.descendants(matching: .any).allElementsBoundByIndex.prefix(160).map(\.label).filter { !$0.isEmpty }.joined(separator: " ｜ ").replacingOccurrences(of: "\n", with: " ") }
     private func tap(_ e: XCUIElement) { XCTAssert(e.waitForExistence(timeout: 12), "找不到 \(e)"); e.tap() }
     private func find(_ e: XCUIElement) {
         for _ in 0..<14 where !(e.exists && e.isHittable && e.frame.maxY < app.frame.height - 190) { app.swipeUp(velocity: .slow) }
         XCTAssert(e.exists, "捲不到 \(e)")
     }
-    private func see(_ s: String, _ t: TimeInterval = 8) { XCTAssert(any(s).waitForExistence(timeout: t), "沒看到「\(s)」\n\(app.debugDescription)") }
+    private func see(_ s: String, _ t: TimeInterval = 8) { XCTAssert(any(s).waitForExistence(timeout: t), "沒看到「\(s)」：\(labels)") }
 
     /// 第幾個日期（0 第一天、1 最後一天）改成那個月的某一天；next：先按幾次下個月
     private func pick(_ index: Int, _ month: Int, _ day: Int, next: Int = 0) {
@@ -70,12 +72,12 @@ final class HomeThemeUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         for _ in 0..<next {
             let b = app.buttons.matching(NSPredicate(format: "label IN {'下個月','下一個月','Next Month'}")).firstMatch
-            XCTAssert(b.waitForExistence(timeout: 4), app.debugDescription)
+            XCTAssert(b.waitForExistence(timeout: 4), "沒有下個月：\(labels)")
             b.tap()
             Thread.sleep(forTimeInterval: 0.7)
         }
-        let d = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "\(month)月\(day)日 ")).firstMatch
-        XCTAssert(d.waitForExistence(timeout: 4), app.debugDescription)
+        let d = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "\(month)月\(day)日")).firstMatch
+        XCTAssert(d.waitForExistence(timeout: 4), "沒有 \(month)/\(day)：\(labels)")
         d.tap()
         Thread.sleep(forTimeInterval: 0.5)
         // 點月曆外面收起來
@@ -208,6 +210,7 @@ final class HomeThemeUITests: XCTestCase {
         tap(button("先看樣子"))
         let done = app.buttons.matching(NSPredicate(format: "label IN {'完成','Done','關閉','Close'} AND identifier != 'x'")).firstMatch
         XCTAssert(app.webViews.firstMatch.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 4)
         shot("13-先看樣子")
         done.tap()
         see("第一天")

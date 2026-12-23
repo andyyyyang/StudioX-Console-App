@@ -15,6 +15,8 @@ jobs:
         include:
           - {label: large-light, look: light, type: iPhone-17-Pro-Max, spare: iPhone-16-Pro-Max}
           - {label: small-dark, look: dark, type: iPhone-SE-3rd-generation, spare: iPhone-16e}
+          - {label: small-light, look: light, type: iPhone-SE-3rd-generation, spare: iPhone-16e, only: "-only-testing:HomeThemeUITests/HomeThemeUITests/test1EditDates -only-testing:HomeThemeUITests/HomeThemeUITests/test4ManyThemes"}
+          - {label: large-dark, look: dark, type: iPhone-17-Pro-Max, spare: iPhone-16-Pro-Max, only: "-only-testing:HomeThemeUITests/HomeThemeUITests/test1EditDates -only-testing:HomeThemeUITests/HomeThemeUITests/test4ManyThemes"}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -49,7 +51,7 @@ jobs:
             grep -q "TEST EXECUTE SUCCEEDED" "test-$2.log" || fail=1
             xcrun simctl shutdown "$1" || true
           }
-          run "$DEV" ${{ matrix.label }} ${{ matrix.look }}
+          run "$DEV" ${{ matrix.label }} ${{ matrix.look }} "${{ matrix.only }}"
           echo "FAIL=$fail" >> "$GITHUB_ENV"
       - name: 截圖提交回測試分支
         if: always()

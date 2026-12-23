@@ -66,10 +66,10 @@ nonisolated enum DemoHomeTheme {
             if theme == s["theme"]?.string { return fail("沒有任何欄位需要變更（新值和現況相同）") }
             lines.append("首頁：\(label(s["theme"]?.string ?? "auto")) → \(label(theme))")
             title = theme == "auto" ? "首頁改回照日期自動換？" : "現在就把首頁換成「\(nameOf(theme))」？"
-            if theme != "auto" { notes = "\n\n客人打開首頁就會看到，一分鐘內換上。日期到了也不會自己換，直到你改回自動。" }
+            if theme != "auto" { notes = "客人一分鐘內就會看到。日期到了也不會自己換，直到你改回自動。\n\n" }
         }
         if args["confirmToken"] == nil {
-            return json(["needsConfirmation": true, "title": .string(title), "detail": .string("首頁主題\n\n" + lines.joined(separator: "\n") + notes), "danger": false, "confirmToken": "demo"])
+            return json(["needsConfirmation": true, "title": .string(title), "detail": .string(notes + lines.joined(separator: "\n")), "danger": false, "confirmToken": "demo"])
         }
         s["themes"] = .array(next)
         if let theme = fields["theme"] { s["theme"] = theme }
