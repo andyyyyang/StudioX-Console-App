@@ -513,7 +513,7 @@ struct IntegrationsView: View {
                         ForEach(rows.indices, id: \.self) { i in row(rows[i]) }
                     }
                     if let admin = data["adminUrl"]?.string.flatMap(URL.init(string:)) {
-                        Button("到後台設定 ↗") { openURL(admin) }
+                        Button("到後台設定 ↗︎") { openURL(admin) }
                             .buttonStyle(.brand(.ghost, size: .md))
                     }
                 } else if error == nil {

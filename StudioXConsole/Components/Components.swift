@@ -400,7 +400,7 @@ struct Chip: View {
 
 /// 品牌橘的方塊箭頭（.arrow-dot、卡片右上角的 ↗）
 struct ArrowTile: View {
-    var glyph = "↗"
+    var glyph = "↗︎"
     var size: CGFloat = 26
     var active = true
 
@@ -1064,7 +1064,8 @@ struct Shimmer: ViewModifier {
                     let at = x
                     LinearGradient(colors: [.clear, Theme.page.opacity(0.7), .clear], startPoint: .leading, endPoint: .trailing)
                         .visualEffect { c, proxy in c.offset(x: at * proxy.size.width) }
-                        .blendMode(.plusLighter)
+                        // 只亮在骨架上：淺色模式加亮整塊會變成一大片白
+                        .mask { content }
                         .allowsHitTesting(false)
                 }
             }

@@ -107,6 +107,7 @@ struct RootView: View {
             switch phase {
             case .background:
                 model.lock.didLeave()
+                model.xena.left(expecting: model.conversation.understanding)
             case .active:
                 model.lock.didReturn()
                 // 剛鎖上才自動跳 Face ID；取消了就停在鎖定畫面，等他按「解鎖」或登出
@@ -116,6 +117,8 @@ struct RootView: View {
                 if model.phase == .ready {
                     Task {
                         await model.api.freshConnections()
+                        // 問到一半離開的：她在雲端答完了，或還在答，接回來
+                        model.xena.returned()
                         await model.push.refresh()
                     }
                 }
@@ -124,6 +127,10 @@ struct RootView: View {
             }
         }
         .task { await model.start() }
+        .onChange(of: model.phase) {
+            // App 被關掉前還在問的那一句
+            if model.phase == .ready { model.xena.returned() }
+        }
     }
 }
 
@@ -225,8 +232,8 @@ struct MainView: View {
             }
             .padding(.vertical, 6)
         }
-        // 手機：tab bar 上面的 Xena。首頁本身就有會動的水滴，那一頁不重複出現；對話畫面（回覆框在底部）也收起來
-        .tabViewBottomAccessory(isEnabled: !regular && model.tab != .xena && model.openChats == 0) {
+        // 手機：tab bar 上面的 Xena，每一頁同一個位置；對話畫面（回覆框在底部）收起來
+        .tabViewBottomAccessory(isEnabled: !regular && model.openChats == 0) {
             XenaAccessory()
         }
         // iPad：整條太搶眼，改成右下角一顆小水珠（狀態在側欄上面）；同樣首頁、對話畫面不出現

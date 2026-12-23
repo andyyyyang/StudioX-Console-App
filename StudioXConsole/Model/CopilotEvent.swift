@@ -178,6 +178,10 @@ nonisolated struct ThreadDTO: Decodable, Sendable {
 nonisolated struct CopilotStateDTO: Decodable, Sendable {
     var problem: String?
     var thread: ThreadDTO?
+    /// 這一串還在回答（內容是跑到現在的）。nil＝舊的伺服器：斷線就停了，不會接著跑
+    var running: Bool?
+    /// 上一句為什麼沒有回答
+    var runError: String?
 }
 
 /// 對話列表（GET /api/copilot/threads）

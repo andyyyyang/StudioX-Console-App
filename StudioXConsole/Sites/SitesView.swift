@@ -102,21 +102,20 @@ struct SiteHomeView: View {
     var body: some View {
         if let site = model.site(siteID) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 56) {
-                    SiteHeader(site: site)
-                    SiteOverview(site: site)
-                    SiteSections(site: site, style: .ruled)
+                VStack(alignment: .leading, spacing: 24) {
+                    CompactSiteHeader(site: site)
+                    SiteFigures(site: site)
+                    SiteIndex(site: site)
                 }
                 .pageWidth()
-                .padding(.top, 16)
+                .padding(.top, 4)
                 .padding(.bottom, 56)
             }
             .brandPage()
             .pageTitle(site.name)
             .xenaFocus("site-\(site.id)", prompt: "幫我看一下「\(site.name)」（\(site.id)）最近怎麼樣")
             .toolbar {
-                if site.hasTraffic || site.hasOrders { AnalyticsRangeToolbar(siteID: site.id) }
-                AskXenaToolbar(model: model)
+                ToolbarItem(placement: .topBarTrailing) { SiteLinksMenu(site: site) }
             }
         } else {
             EmptyState(title: "找不到這個網站", message: "你可能已經不是這個網站的成員。")
@@ -270,7 +269,7 @@ struct SiteHeader: View {
                         .buttonStyle(.brand(.primary, arrow: true))
                 }
                 if let url = site.url {
-                    Button { openURL(url) } label: { Text("看網站 ↗") }
+                    Button { openURL(url) } label: { Text("看網站 ↗︎") }
                         .buttonStyle(.brand(.ghost))
                 }
             }
