@@ -138,10 +138,10 @@ struct MailReaderView: View {
             HStack(spacing: 8) {
                 if m.locked {
                     Button("這封沒問題") { act("release", say: "放回收件匣了") }.buttonStyle(.brand(.ghost, size: .sm))
-                    Button("封鎖寄件人") { act("block", say: "之後他寄來的都進隔離區") }.buttonStyle(.brand(.ghost, size: .sm))
+                    Button("封鎖寄件人") { act("block", say: "之後對方寄來的都進隔離區") }.buttonStyle(.brand(.ghost, size: .sm))
                 } else {
                     Button("隔離") { act("quarantine", say: "移到隔離區了", leave: true) }.buttonStyle(.brand(.ghost, size: .sm))
-                    Button("我認識他") { act("trust", say: "之後他寄來的不再標可疑") }.buttonStyle(.brand(.ghost, size: .sm))
+                    Button("我認識對方") { act("trust", say: "之後對方寄來的不再標可疑") }.buttonStyle(.brand(.ghost, size: .sm))
                 }
             }
             .disabled(busy)
@@ -210,7 +210,7 @@ struct MailReaderView: View {
                     if m.sender == "blocked" {
                         Button("解除封鎖寄件人", systemImage: "person.badge.shield.checkmark") { act("unblock", say: "解除封鎖了") }
                     } else {
-                        Button("封鎖寄件人", systemImage: "nosign") { act("block", say: "之後他寄來的都進隔離區") }
+                        Button("封鎖寄件人", systemImage: "nosign") { act("block", say: "之後對方寄來的都進隔離區") }
                     }
                     if m.sender == "trusted" { Button("不再信任寄件人", systemImage: "person.badge.minus") { act("untrust", say: "之後照一般規則檢查") } }
                     if !m.locked, m.item.note != "已轉客服" {
@@ -226,7 +226,7 @@ struct MailReaderView: View {
         HStack(spacing: 8) {
             if m.hasReplyAll {
                 Button("全部回覆") { write(.replyAll, m) }.buttonStyle(.brand(.accent, size: .md, fullWidth: true))
-                Button("只回他") { write(.reply, m) }.buttonStyle(.brand(.ghost, size: .md, fullWidth: true))
+                Button("只回寄件人") { write(.reply, m) }.buttonStyle(.brand(.ghost, size: .md, fullWidth: true))
             } else {
                 Button("回覆") { write(.reply, m) }.buttonStyle(.brand(.accent, size: .md, fullWidth: true))
             }

@@ -61,14 +61,23 @@ struct MailBodyView: UIViewRepresentable {
 
         /// 內容多高，框就多高（整頁只有一個捲動區）
         func watch(_ web: WKWebView) {
-            watching = web.scrollView.observe(\.contentSize) { [weak self] scroll, _ in
+            watching = web.scrollView.observe(\.contentSize) { [weak self, weak web] _, _ in
                 MainActor.assumeIsolated {
-                    guard let self else { return }
-                    let h = scroll.contentSize.height.rounded(.up)
-                    if h > 0, abs(h - self.height.wrappedValue) > 1 {
-                        Task { @MainActor in self.height.wrappedValue = h }
-                    }
+                    guard let self, let web else { return }
+                    self.measure(web)
                 }
+            }
+        }
+
+        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { measure(web) }
+
+        /// 問網頁內容本身多高。contentSize 不會比框矮，框一旦太高就縮不回來
+        private func measure(_ web: WKWebView) {
+            guard web.bounds.width > 50 else { return }
+            web.evaluateJavaScript("document.documentElement.getBoundingClientRect().height") { [weak self, weak web] value, _ in
+                guard let self, let web, let css = value as? Double else { return }
+                let h = (css * web.scrollView.zoomScale).rounded(.up)
+                if h > 0, abs(h - self.height.wrappedValue) > 1 { self.height.wrappedValue = h }
             }
         }
 

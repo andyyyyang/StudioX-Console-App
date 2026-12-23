@@ -316,7 +316,8 @@ struct RecipientField<Trailing: View>: View {
                     .onSubmit { take() }
                     .font(.brand(15, .regular, relativeTo: .body))
                     .foregroundStyle(Theme.ink)
-                    .frame(minWidth: 150)
+                    // 已經有收件人、還沒打字：游標接在後面，不多佔一行
+                    .frame(maxWidth: list.isEmpty || !text.isEmpty ? .infinity : 44)
                     .frame(height: 32)
                     .accessibilityLabel(kind.label)
             }
