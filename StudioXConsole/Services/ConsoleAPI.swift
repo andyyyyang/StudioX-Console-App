@@ -125,7 +125,10 @@ final class ConsoleAPI {
     /// 第一次只等 15 秒，換一條新的連線馬上再試一次，不讓你看到錯誤。寫入的不重送（避免做兩次）。
     /// uncertain：斷線時分得出「沒送出去」（.offline）和「可能送到了」（.dropped）
     private func send(retryable: Bool? = nil, uncertain: Bool = false, _ makeRequest: () throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
-        if DemoServer.enabled { return DemoServer.respond(to: try makeRequest()) }
+        if DemoServer.enabled {
+            if DemoServer.delay > 0 { try await Task.sleep(for: .seconds(DemoServer.delay)) }
+            return DemoServer.respond(to: try makeRequest())
+        }
         var refreshedToken = false
         var reconnected = false
         while true {

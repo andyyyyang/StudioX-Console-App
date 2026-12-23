@@ -75,7 +75,8 @@ jobs:
   build:
     needs: prepare
     if: needs.prepare.outputs.ready == 'true'
-    runs-on: macos-26
+    # macos-26 常常排不到機器（12/23 連三次），先用 macos-15
+    runs-on: macos-15
     timeout-minutes: 60
     outputs:
       version: ${{ steps.meta.outputs.version }}

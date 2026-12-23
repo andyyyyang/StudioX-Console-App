@@ -14,13 +14,17 @@ struct MailReaderView: View {
     @State private var showPeople = false
     @State private var images = false
     @State private var bodyHeight: CGFloat = 120
+    @State private var bodyReady = false
     @State private var writing: MailWriteRequest?
     @State private var proposal: Proposal?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                if let mail { content(mail) } else if let error {
+                if let mail {
+                    content(mail)
+                    if mail.partial, let error { ErrorNote(message: error) { Task { await load() } } }
+                } else if let error {
                     ErrorNote(message: error) { Task { await load() } }
                 } else {
                     SkeletonRows(rows: 4)
@@ -35,10 +39,15 @@ struct MailReaderView: View {
         .brandPage()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if let mail { tools(mail) } }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if let mail, !mail.locked { replyBar(mail) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if let mail, !mail.locked { replyBar(mail).disabled(mail.partial) } }
         .toolbar(.hidden, for: .tabBar)
         .sheet(item: $writing, onDismiss: { Task { await load() } }) { MailWriteView(request: $0) }
         .confirmSheet($proposal, siteName: { model.site($0)?.name ?? $0 }) { _ in Task { await load() } }
+        // 第一個畫面就有東西：打開過的整封、不然是清單上的寄件人、主旨、開頭
+        .onAppear {
+            guard mail == nil else { return }
+            mail = model.mailCache.mail(site, mailID) ?? model.mailCache.row(site, mailID).map(MailDetail.init(row:))
+        }
         .task { await load() }
     }
 
@@ -98,7 +107,7 @@ struct MailReaderView: View {
                         line("副本", m.cc)
                         line("密件", m.bcc)
                     } else {
-                        Text("寄給 \(m.to.first ?? "")\(m.to.count + m.cc.count + m.bcc.count > 1 ? " 等 \(m.to.count + m.cc.count + m.bcc.count) 人" : "")")
+                        Text(m.partial ? " " : "寄給 \(m.to.first ?? "")\(m.to.count + m.cc.count + m.bcc.count > 1 ? " 等 \(m.to.count + m.cc.count + m.bcc.count) 人" : "")")
                             .textRole(.small).foregroundStyle(Theme.muted).lineLimit(1)
                     }
                 }
@@ -154,12 +163,27 @@ struct MailReaderView: View {
 
     @ViewBuilder
     private func letter(_ m: MailDetail) -> some View {
-        if let html = m.html {
+        if m.partial {
+            // 全文在路上：先看得到開頭
+            VStack(alignment: .leading, spacing: 14) {
+                if let text = m.text { Text(text).textRole(.body).foregroundStyle(Theme.ink) }
+                if error == nil { ProgressView().controlSize(.small).accessibilityLabel("載入全文") }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let html = m.html {
             VStack(alignment: .leading, spacing: 10) {
-                MailBodyView(html: html, locked: m.locked, images: images, height: $bodyHeight)
+                MailBodyView(html: html, locked: m.locked, images: images, height: $bodyHeight, ready: $bodyReady)
                     .frame(height: bodyHeight)
+                    .opacity(bodyReady ? 1 : 0)
                     .clipShape(.rect(cornerRadius: Metric.radiusLg))
-                    .overlay { RoundedRectangle(cornerRadius: Metric.radiusLg).strokeBorder(Theme.line, lineWidth: 1) }
+                    .overlay { RoundedRectangle(cornerRadius: Metric.radiusLg).strokeBorder(Theme.line, lineWidth: 1).opacity(bodyReady ? 1 : 0) }
+                    // 排版還在畫：先放開頭的文字，不留空白
+                    .overlay(alignment: .topLeading) {
+                        if !bodyReady, !m.item.preview.isEmpty {
+                            Text(MailText.preview(m.item.preview)).textRole(.body).foregroundStyle(Theme.ink).lineLimit(5)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 if !images, !m.locked, MailBodyView.remoteImages(html) {
                     Button("顯示圖片") { images = true }
                         .buttonStyle(.brand(.ghost, size: .sm))
@@ -258,15 +282,17 @@ struct MailReaderView: View {
 
     private func load() async {
         error = nil
+        model.mailCache.markOpened(site, mailID)
         do {
             let m = try await model.api.mail(site: site, id: mailID)
-            withAnimation(Motion.ease) { mail = m }
+            model.mailCache.remember(m)
+            if m != mail { mail = m }
             if DemoServer.screenshots, writing == nil, let mode = UserDefaults.standard.string(forKey: "demoReply").flatMap(MailMode.init), !Self.demoOpened {
                 Self.demoOpened = true
                 write(mode, m)
             }
         } catch {
-            if mail == nil { self.error = error.localizedDescription }
+            if mail?.partial ?? true { self.error = error.localizedDescription }
         }
     }
 
@@ -282,6 +308,7 @@ struct MailReaderView: View {
                 switch try await model.api.mailAction(site: site, action, ids: [mailID]) {
                 case .needsConfirmation(let p): proposal = p
                 case .done:
+                    model.mailCache.forget(site, mailID)
                     if let say { model.show(say) }
                     if leave { dismiss() } else { await load() }
                 }

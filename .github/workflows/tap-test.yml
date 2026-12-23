@@ -1,0 +1,73 @@
+# 點擊測試：在模擬器上真的點清單的每一列（信箱、收件匣、訂單），確認打得開、量要多久（ci/taptest/）。
+# 提交訊息有 [taptest] 才跑，也可以手動跑。[taptest-old] 同時拿改之前的版本比（OLD_REF）。
+name: 點擊測試
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["StudioXConsole/**", "ci/taptest/**", ".github/workflows/tap-test.yml"]
+
+permissions:
+  contents: read
+
+env:
+  OLD_REF: 714823f937845340ea4bebbb7462368ad1840da8
+
+jobs:
+  tap:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[taptest')
+    # macos-26 常常排不到機器（12/23 連三次），先用 macos-15
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [new, old]
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 50}
+      - name: 換成改之前的程式（只留假裝網路的時間）
+        if: matrix.side == 'old'
+        run: |
+          contains=${{ contains(github.event.head_commit.message, '[taptest-old]') }}
+          [ "$contains" = true ] || { echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; }
+          cp StudioXConsole/Services/DemoServer.swift StudioXConsole/Services/ConsoleAPI.swift "$RUNNER_TEMP"/
+          git rm -rq StudioXConsole && git checkout -q "$OLD_REF" -- StudioXConsole
+          cp "$RUNNER_TEMP"/DemoServer.swift "$RUNNER_TEMP"/ConsoleAPI.swift StudioXConsole/Services/
+      - name: 編譯、點
+        run: |
+          [ -z "$SKIP" ] || exit 0
+          set -o pipefail
+          best=$(ls -d /Applications/Xcode*.app | while read a; do echo "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$a/Contents/Info.plist") $a"; done | sort -V | tail -1 | cut -d' ' -f2-)
+          sudo xcode-select -s "$best/Contents/Developer"
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          SIM=$(xcrun simctl list devices available -j | python3 -c "
+          import json,re,sys
+          d=json.load(sys.stdin)['devices']
+          k=sorted([k for k in d if 'iOS' in k],key=lambda k:[int(x) for x in re.findall(r'\d+',k)])
+          v=[x for r in reversed(k) for x in d[r]]
+          print(next(x['udid'] for n in ('iPhone 17 Pro','iPhone 16 Pro','iPhone') for x in v if x['name'].startswith(n)))")
+          (xcrun simctl boot "$SIM" && xcrun simctl bootstatus "$SIM" >/dev/null) &
+          xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET="$SDK" 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          mkdir -p tap && ruby ci/taptest/project.rb "$PWD/tap" "$SDK"
+          wait
+          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
+          xcodebuild test -project tap/TapTests.xcodeproj -scheme TapTests -destination "id=$SIM" -derivedDataPath tapbuild -resultBundlePath tap/result.xcresult \
+            2>&1 | tee tap.log | grep -E "TAP\||error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)" 
+      - name: 整理
+        if: always()
+        run: |
+          [ -z "$SKIP" ] || exit 0
+          grep -hE "TAP\||error:" tap.log build.log 2>/dev/null | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+          xcrun xcresulttool export attachments --path tap/result.xcresult --output-path tap/shots || true
+      - uses: actions/upload-artifact@v4
+        if: always() && env.SKIP == ''
+        with:
+          name: tap-${{ matrix.side }}
+          path: |
+            tap.log
+            build.log
+            tap/shots

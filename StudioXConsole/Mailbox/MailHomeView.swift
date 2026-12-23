@@ -9,6 +9,7 @@ struct MailHomeView: View {
     @State private var site: String?
     @State private var search = ""
     @State private var writing: MailWriteRequest?
+    @State private var openingDraft: String?
 
     private var capable: [SiteSummary] { model.sites.filter(\.hasMailbox) }
     private var chosen: [SiteSummary] { site.map { id in capable.filter { $0.id == id } } ?? capable }
@@ -59,7 +60,7 @@ struct MailHomeView: View {
         }
         .sheet(item: $writing, onDismiss: { Task { await hub?.reload(sites: chosen) } }) { MailWriteView(request: $0) }
         .task(id: MailQuery(folder: folder, site: site, text: search)) {
-            let hub = hub ?? MailHub(api: model.api)
+            let hub = hub ?? MailHub(api: model.api, cache: model.mailCache)
             self.hub = hub
             if DemoServer.screenshots, !hub.loaded, let f = UserDefaults.standard.string(forKey: "demoFolder").flatMap(MailFolder.init), f != folder {
                 folder = f
@@ -72,7 +73,11 @@ struct MailHomeView: View {
             }
             await hub.open(folder, query: search.trimmingCharacters(in: .whitespaces), sites: chosen)
         }
-        .onAppear { if let hub, hub.loaded { Task { await hub.reload(sites: chosen) } } }
+        // 回到清單：打開過的先變已讀（重新整理由上面的 task 做）
+        .onAppear {
+            hub?.markOpened()
+            MailWebPool.warm()
+        }
         .onAppear {
             guard DemoServer.screenshots, UserDefaults.standard.bool(forKey: "demoWrite"), writing == nil else { return }
             var c = MailDraftContent()
@@ -142,13 +147,13 @@ struct MailHomeView: View {
         Group {
             if item.kind == .draft {
                 Button { open(draft: item) } label: { MailListRow(item: item, site: showSite ? model.site(item.site) : nil) }
+                    .opacity(openingDraft == item.id ? 0.45 : 1)
             } else {
-                ZStack {
-                    // 清單自帶的箭頭不要：整列都點得下去
-                    NavigationLink(value: Route.mail(site: item.site, id: item.mailID)) { EmptyView() }.opacity(0)
+                // 整列就是連結，上面不再疊別的手勢（會搶走點擊）；清單自帶的箭頭不要
+                NavigationLink(value: Route.mail(site: item.site, id: item.mailID)) {
                     MailListRow(item: item, site: showSite ? model.site(item.site) : nil)
                 }
-                .simultaneousGesture(TapGesture().onEnded { hub?.markOpened(item) })
+                .navigationLinkIndicatorVisibility(.hidden)
             }
         }
         .buttonStyle(.plain)
@@ -193,7 +198,10 @@ struct MailHomeView: View {
     }
 
     private func open(draft item: MailListItem) {
+        guard openingDraft == nil else { return }
+        openingDraft = item.id
         Task {
+            defer { openingDraft = nil }
             do { writing = MailWriteRequest(site: item.site, content: try await model.api.mailDraft(site: item.site, id: item.mailID)) } catch {
                 model.show(error.localizedDescription, tone: .danger)
                 await hub?.reload(sites: chosen)

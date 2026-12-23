@@ -201,6 +201,8 @@ final class AppModel {
     /// 用說的（耳朵、嘴巴、一來一往）
     let conversation = XenaConversation()
     let briefing: Briefing
+    /// 信箱看過的列和信（只在記憶體）
+    @ObservationIgnored let mailCache: MailCache
     /// 收件匣的全部紀錄（第一次打開才載）
     let inboxHistory: InboxHistory
     /// 通知（Apple 的 token、登記到 console、點通知打開的頁面）
@@ -211,6 +213,7 @@ final class AppModel {
 
     init() {
         let api = ConsoleAPI()
+        mailCache = MailCache(api: api)
         self.api = api
         self.xena = XenaSession(api: api)
         self.briefing = Briefing(api: api)
@@ -374,6 +377,7 @@ final class AppModel {
     }
 
     private func didSignOut(message: String?) {
+        mailCache.clear()
         deckSheet = nil
         conversation.end()
         showVoice = false
