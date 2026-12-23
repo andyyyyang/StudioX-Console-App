@@ -127,6 +127,7 @@ final class ConsoleAPI {
     private func send(retryable: Bool? = nil, uncertain: Bool = false, _ makeRequest: () throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
         if DemoServer.enabled {
             let r = try makeRequest()
+            if TestDrive.off { Connection.shared.lost(); throw APIError.offline }
             if !(TestDrive.fake && r.url?.path().hasPrefix("/api/copilot") == true) { return DemoServer.respond(to: r) }
         }
         var refreshedToken = false

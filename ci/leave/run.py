@@ -100,7 +100,16 @@ def old():
 def voice():
     fresh(seconds=20); cmd('voice'); time.sleep(3); cmd('say', Q); until(lambda s: len(said(s)) > 5); s0 = st(); away(); time.sleep(4); a = st(fresh=False); ctl(drop=True); time.sleep(42); back(); time.sleep(2.5); shot('voice-1-back'); s = until(done, 20); time.sleep(4); s = st(); shot('voice-2')
     ok('用說的問到一半離開 45 秒：畫面還在，回來接著說', done(s) and one(s) and a['voice'] == 'paused' and s['voice'] not in ('off',) and len(s['lines']) > len(a['lines']), s, {'離開前': s0['voice'], '離開時': a['voice'], '回來': s['voice'], '離開前說的': a['lines'], '全部說的': s['lines']})
-G = {'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old]}
+def looks():
+    B2 = ['-demo', '-AppleLanguages', '(zh-Hant)', '-AppleLocale', 'zh_TW']
+    for look in ('light', 'dark'):
+        S('ui', dev, 'appearance', look)
+        for name, args, wait in (('home', [], 13), ('inbox', ['-demoTab', 'inbox'], 8), ('site', ['-demoRoute', 'site'], 9), ('off-home', ['-tdRefreshOff', 'YES'], 11)):
+            S('terminate', dev, B); open('/tmp/sx-net.txt', 'w').write('on'); S('launch', dev, B, *B2, *args); time.sleep(wait)
+            if name == 'off-home': open('/tmp/sx-net.txt', 'w').write('off'); time.sleep(5)
+            shot(f'{name}-{look}')
+    open('/tmp/sx-net.txt', 'w').write('on')
+G = {'d': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old]}
 for f in G[group]:
     try: f()
     except Exception as e: results.append({'name': f.__name__, 'ok': False, 'error': repr(e)}); print('✗', f.__name__, repr(e), flush=True); json.dump(results, open(f'{OUT}/results-{group}.json', 'w'), ensure_ascii=False, indent=1)

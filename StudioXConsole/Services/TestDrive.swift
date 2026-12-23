@@ -4,7 +4,15 @@ import UIKit
 nonisolated enum TestDrive {
     static let fake = ProcessInfo.processInfo.arguments.contains("-fakeConsole")
 
+    static var off: Bool { (try? String(contentsOfFile: "/tmp/sx-net.txt", encoding: .utf8)) == "off" }
+
     @MainActor static func run(_ model: AppModel) {
+        if UserDefaults.standard.bool(forKey: "tdRefreshOff") {
+            Task {
+                while !off { try? await Task.sleep(for: .milliseconds(300)) }
+                await model.refreshAll()
+            }
+        }
         guard fake else { return }
         AppSettings.shared.cloudAIConsent = true
         var last = (try? String(contentsOfFile: "/tmp/sx-cmd.txt", encoding: .utf8)) ?? ""
