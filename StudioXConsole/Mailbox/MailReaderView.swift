@@ -176,7 +176,14 @@ struct MailReaderView: View {
                     .frame(height: bodyHeight)
                     .opacity(bodyReady ? 1 : 0)
                     .clipShape(.rect(cornerRadius: Metric.radiusLg))
-                    .overlay { RoundedRectangle(cornerRadius: Metric.radiusLg).strokeBorder(Theme.line, lineWidth: 1) }
+                    .overlay { RoundedRectangle(cornerRadius: Metric.radiusLg).strokeBorder(Theme.line, lineWidth: 1).opacity(bodyReady ? 1 : 0) }
+                    // 排版還在畫：先放開頭的文字，不留空白
+                    .overlay(alignment: .topLeading) {
+                        if !bodyReady, !m.item.preview.isEmpty {
+                            Text(MailText.preview(m.item.preview)).textRole(.body).foregroundStyle(Theme.ink).lineLimit(5)
+                                .accessibilityHidden(true)
+                        }
+                    }
                 if !images, !m.locked, MailBodyView.remoteImages(html) {
                     Button("顯示圖片") { images = true }
                         .buttonStyle(.brand(.ghost, size: .sm))

@@ -43,9 +43,12 @@ final class TapTests: XCTestCase {
         let begin = Date()
         point.tap()
         let tapped = Date().timeIntervalSince(begin)
-        let head = seconds(begin, until: app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch)
+        // 信件頁才有的「更多」選單出現＝真的換頁了
+        let page = seconds(begin, until: app.buttons.matching(NSPredicate(format: "label == '更多'")).firstMatch, limit: 6)
+        let head = page == nil ? nil : seconds(begin, until: app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch)
         let text = seconds(begin, until: any("label CONTAINS %@", body))
-        report("\(list)|\(rowText)|x=\(x)|點擊動作 \(String(format: "%.2f", tapped))|標題 \(head.map { String(format: "%.2f", $0) } ?? "沒打開")|內文 \(text.map { String(format: "%.2f", $0) } ?? "沒出現")")
+        report("\(list)|\(rowText)|x=\(x)|點擊動作 \(String(format: "%.2f", tapped))|換頁 \(page.map { String(format: "%.2f", $0) } ?? "沒打開")|標題 \(head.map { String(format: "%.2f", $0) } ?? "沒打開")|內文 \(text.map { String(format: "%.2f", $0) } ?? "沒出現")")
+        if head == nil || text == nil { shot("沒打開-\(list)-\(rowText)") }
         XCTAssertNotNil(head, "\(list)：點「\(rowText)」沒有打開")
         XCTAssertNotNil(text, "\(list)：「\(rowText)」內文沒有出現")
         guard back, head != nil else { return }
