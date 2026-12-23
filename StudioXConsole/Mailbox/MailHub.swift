@@ -49,17 +49,15 @@ final class MailHub {
         let (folder, query, api) = (folder, query, api)
         var result: [String: Feed] = [:]
         var bad: [String] = []
-        await withTaskGroup(of: (SiteSummary.ID, String, Feed?).self) { group in
-            for site in sites {
-                let (id, name) = (site.id, site.name)
-                group.addTask { @MainActor in
-                    guard let r = try? await api.mails(site: id, folder: folder, query: query, before: nil) else { return (id, name, nil) }
-                    return (id, name, Feed(items: r.page.items, next: r.page.next, counts: r.counts))
-                }
+        // 每個網站同時去拿
+        let jobs = sites.map { site in
+            Task { () -> Feed? in
+                guard let r = try? await api.mails(site: site.id, folder: folder, query: query, before: nil) else { return nil }
+                return Feed(items: r.page.items, next: r.page.next, counts: r.counts)
             }
-            for await (id, name, feed) in group {
-                if let feed { result[id] = feed } else { bad.append(name); result[id] = feeds[id] }
-            }
+        }
+        for (site, job) in zip(sites, jobs) {
+            if let feed = await job.value { result[site.id] = feed } else { bad.append(site.name); result[site.id] = feeds[site.id] }
         }
         guard mine == run else { return }
         withAnimation(Motion.ease) { feeds = result }
