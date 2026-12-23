@@ -8,20 +8,18 @@ struct MailBodyView: UIViewRepresentable {
     let locked: Bool
     let images: Bool
     @Binding var height: CGFloat
+    /// 內文畫好了
+    @Binding var ready: Bool
 
     /// 這封信有沒有外部的圖
     static func remoteImages(_ html: String) -> Bool {
         html.range(of: #"(<img\b[^>]*\bsrc\s*=\s*["']?\s*(https?:)?//)|(url\(\s*["']?\s*(https?:)?//)"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
+    func makeCoordinator() -> Coordinator { Coordinator(height: $height, ready: $ready) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.defaultWebpagePreferences.allowsContentJavaScript = false
-        config.dataDetectorTypes = []
-        let web = WKWebView(frame: .zero, configuration: config)
+        let web = MailWebPool.take()
         web.navigationDelegate = context.coordinator
         web.isOpaque = false
         web.backgroundColor = .white
@@ -55,9 +53,10 @@ struct MailBodyView: UIViewRepresentable {
         var shown: String?
         var locked = false
         private let height: Binding<CGFloat>
+        private let ready: Binding<Bool>
         private var watching: NSKeyValueObservation?
 
-        init(height: Binding<CGFloat>) { self.height = height }
+        init(height: Binding<CGFloat>, ready: Binding<Bool>) { (self.height, self.ready) = (height, ready) }
 
         /// 內容多高，框就多高（整頁只有一個捲動區）
         func watch(_ web: WKWebView) {
@@ -69,7 +68,19 @@ struct MailBodyView: UIViewRepresentable {
             }
         }
 
-        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) { measure(web) }
+        func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
+            measure(web)
+            // 量不到高度也不能一直空白
+            Task { [ready] in
+                try? await Task.sleep(for: .seconds(1))
+                if !ready.wrappedValue { ready.wrappedValue = true }
+            }
+        }
+
+        /// 系統把網頁的程序收掉了（放背景太久）：重新畫
+        func webViewWebContentProcessDidTerminate(_ web: WKWebView) {
+            if let shown { web.loadHTMLString(shown, baseURL: nil) }
+        }
 
         /// 問網頁內容本身多高。contentSize 不會比框矮，框一旦太高就縮不回來
         private func measure(_ web: WKWebView) {
@@ -78,6 +89,7 @@ struct MailBodyView: UIViewRepresentable {
                 guard let self, let web, let css = value as? Double else { return }
                 let h = (css * web.scrollView.zoomScale).rounded(.up)
                 if h > 0, abs(h - self.height.wrappedValue) > 1 { self.height.wrappedValue = h }
+                if h > 0, self.shown != nil, !web.isLoading, !self.ready.wrappedValue { self.ready.wrappedValue = true }
             }
         }
 

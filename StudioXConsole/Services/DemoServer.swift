@@ -18,6 +18,8 @@ nonisolated enum DemoServer {
     nonisolated(unsafe) static var enabled = screenshots
     /// UI 截圖（啟動參數 -demo）：水珠不動、照參數打開指定的畫面
     static let screenshots = ProcessInfo.processInfo.arguments.contains("-demo")
+    /// 假裝網路要多久（點擊測試用：-demoDelay 0.6，見 ci/taptest）
+    static let delay = screenshots ? UserDefaults.standard.double(forKey: "demoDelay") : 0
 
     /// 示範模式裡跟 Xena 說話：照關鍵字回一段示範的回答（不連 AI）
     static func copilotReply(_ message: String) -> String {

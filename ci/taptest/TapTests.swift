@@ -1,0 +1,116 @@
+import XCTest
+
+/// 真的用手指點（不是用程式跳頁）：每一列都要打得開，量從點下去到看得到要多久。
+/// 示範模式的假資料；-demoDelay 是假裝網路的時間。
+final class TapTests: XCTestCase {
+    private let app = XCUIApplication(bundleIdentifier: "tw.studiox.console")
+
+    override func setUp() { continueAfterFailure = true }
+
+    private func launch(_ args: String..., delay: Double = 0.6) {
+        app.terminate()
+        app.launchArguments = ["-demo", "-demoDelay", String(delay)] + args
+        app.launch()
+    }
+
+    private func any(_ format: String, _ value: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: format, value)).firstMatch
+    }
+
+    /// 等到出現，回花了幾秒；沒出現回 nil
+    private func seconds(_ from: Date, until e: XCUIElement, limit: Double = 12) -> Double? {
+        while Date().timeIntervalSince(from) < limit { if e.exists { return Date().timeIntervalSince(from) } }
+        return nil
+    }
+
+    private func row(_ subject: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", subject, "，")).firstMatch
+    }
+
+    private func report(_ s: String) { print("TAP|\(s)") }
+
+    private func folder(_ name: String) {
+        let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        if !chip.isHittable { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "寄件備份")).firstMatch.swipeLeft() }
+        chip.tap()
+    }
+
+    /// 點一列、量時間、回清單
+    private func open(_ list: String, _ rowText: String, title: String, body: String, x: CGFloat = 0.5, back: Bool = true) {
+        let target = any("label CONTAINS %@", rowText)
+        guard target.waitForExistence(timeout: 15) else { XCTFail("\(list)：清單上沒有「\(rowText)」"); report("\(list)|\(rowText)|沒有這一列"); return }
+        let point = target.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+        let begin = Date()
+        point.tap()
+        let tapped = Date().timeIntervalSince(begin)
+        let head = seconds(begin, until: app.staticTexts.matching(NSPredicate(format: "label == %@", title)).firstMatch)
+        let text = seconds(begin, until: any("label CONTAINS %@", body))
+        report("\(list)|\(rowText)|x=\(x)|點擊動作 \(String(format: "%.2f", tapped))|標題 \(head.map { String(format: "%.2f", $0) } ?? "沒打開")|內文 \(text.map { String(format: "%.2f", $0) } ?? "沒出現")")
+        XCTAssertNotNil(head, "\(list)：點「\(rowText)」沒有打開")
+        XCTAssertNotNil(text, "\(list)：「\(rowText)」內文沒有出現")
+        guard back, head != nil else { return }
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(target.waitForExistence(timeout: 8), "\(list)：回不到清單")
+    }
+
+    private let gift = ("年節禮盒打樣和報價", "交期 12 個工作天")
+
+    func testMailbox() {
+        launch("-demoRoute", "mailbox")
+        // 每個位置：左邊、中間、右邊
+        for x in [0.5, 0.06, 0.94] { open("收件匣", gift.0, title: gift.0, body: gift.1, x: x) }
+        open("收件匣", "想訂 20 份年節禮盒", title: "想訂 20 份年節禮盒", body: "需要開三聯式發票，謝謝")
+        open("收件匣（可疑）", "You have an invitation", title: "Re: You have an invitation", body: "你沒有寫過信給他")
+        open("收件匣", "支付工具審核結果通知", title: "支付工具審核結果通知", body: "分期付款：審核中")
+        folder("星號")
+        open("星號", gift.0, title: gift.0, body: gift.1)
+        folder("寄件備份")
+        open("寄件備份", "艾咪你好", title: "年節禮盒打樣", body: "順便報 500 個的價")
+        folder("隔離區")
+        open("隔離區", "營所稅補件通知書", title: "【核定通知】營所稅補件通知書", body: "逾期未補件")
+        shot("mailbox")
+    }
+
+    /// 一進信箱馬上點、打開後連點下一封
+    func testMailboxAtOnce() {
+        launch("-demoRoute", "mailbox")
+        open("剛進信箱", "想訂 20 份年節禮盒", title: "想訂 20 份年節禮盒", body: "需要開三聯式發票，謝謝")
+        open("回來馬上點", gift.0, title: gift.0, body: gift.1, back: false)
+        shot("mail")
+    }
+
+    /// 從收件匣按信箱的圖示進去，再點信
+    func testFromInbox() {
+        launch("-demoTab", "inbox")
+        let icon = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "信箱")).firstMatch
+        XCTAssertTrue(icon.waitForExistence(timeout: 15))
+        icon.tap()
+        open("收件匣→信箱", gift.0, title: gift.0, body: gift.1)
+    }
+
+    /// 同樣是點一列打開的其他清單
+    func testOtherLists() {
+        launch("-demoTab", "inbox")
+        for name in ["陳柏宇", "Sarah", "小雯"] { push("收件匣", name) }
+        launch("-demoTab", "orders")
+        let first = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "CM-")).firstMatch
+        if first.waitForExistence(timeout: 15) { push("訂單", nil, element: first) } else { XCTFail("訂單清單沒有出現") }
+    }
+
+    /// 點了有沒有換頁：左上角出現返回
+    private func push(_ list: String, _ text: String?, element: XCUIElement? = nil) {
+        let target = element ?? any("label CONTAINS %@", text ?? "")
+        guard target.waitForExistence(timeout: 15) else { XCTFail("\(list)：沒有「\(text ?? "")」"); return }
+        let back = app.buttons.matching(NSPredicate(format: "identifier == 'BackButton' OR label == 'Back' OR label == '返回'")).firstMatch
+        let begin = Date()
+        target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let t = seconds(begin, until: back)
+        report("\(list)|\(text ?? "第一筆")|換頁 \(t.map { String(format: "%.2f", $0) } ?? "沒打開")")
+        XCTAssertNotNil(t, "\(list)：點「\(text ?? "第一筆")」沒有打開")
+        if t != nil { back.tap(); _ = target.waitForExistence(timeout: 8) }
+    }
+
+    private func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+}

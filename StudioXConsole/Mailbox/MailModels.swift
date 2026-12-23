@@ -76,13 +76,16 @@ struct MailListItem: Identifiable, Hashable {
     }
 }
 
-struct MailCounts {
+struct MailCounts: Equatable {
     var unread = 0
     var drafts = 0
     var quarantineNew = 0
+    /// 網站能先讀信、不標成已讀
+    var peek = false
 
     init() {}
-    init(_ j: JSONValue?) {
+    init(_ j: JSONValue?, peek: Bool = false) {
+        self.peek = peek
         unread = j?["unread"]?.int ?? 0
         drafts = j?["drafts"]?.int ?? 0
         quarantineNew = j?["quarantineNew"]?.int ?? 0
@@ -93,12 +96,13 @@ struct MailCounts {
         c.unread += b.unread
         c.drafts += b.drafts
         c.quarantineNew += b.quarantineNew
+        c.peek = a.peek || b.peek
         return c
     }
 }
 
 /// 打開的一封
-struct MailDetail {
+struct MailDetail: Equatable {
     var item: MailListItem
     var to: [String]
     var cc: [String]
@@ -118,6 +122,21 @@ struct MailDetail {
     /// 同一串的其他信，舊到新
     var thread: [MailListItem]
     var expired: Bool
+    /// 還只有清單上的那幾樣，全文在路上
+    var partial = false
+
+    /// 點下去先畫的：清單已經有的寄件人、主旨、開頭
+    init(row: MailListItem) {
+        item = row
+        (to, cc, bcc, files, thread) = ([], [], [], [], [])
+        text = row.preview.isEmpty ? nil : MailText.preview(row.preview)
+        locked = row.risk == .quarantine && row.folder != .inbox
+        filesLocked = locked
+        reasons = row.reason.map { [$0] } ?? []
+        (replyTo, replyAllTo, replyAllCc) = ([], [], [])
+        expired = false
+        partial = true
+    }
 
     init(site: String, _ json: JSONValue) {
         let m = json["mail"] ?? .null
@@ -237,11 +256,14 @@ extension ConsoleAPI {
         if let query, !query.isEmpty { args["query"] = .string(query) }
         if let before { args["before"] = .string(before) }
         let r = try await tool("list", site: site, args)
-        return (ListPage(items: (r["items"]?.array ?? []).map { MailListItem(site: site, $0) }, r), MailCounts(r["counts"]))
+        return (ListPage(items: (r["items"]?.array ?? []).map { MailListItem(site: site, $0) }, r), MailCounts(r["counts"], peek: r["peek"]?.bool ?? false))
     }
 
-    func mail(site: String, id: String) async throws -> MailDetail {
-        MailDetail(site: site, try await get(site: site, entity: "mail", id: id))
+    /// peek：先拿起來放著，不標成已讀（要網站支援）
+    func mail(site: String, id: String, peek: Bool = false) async throws -> MailDetail {
+        var args: [String: JSONValue] = ["entity": "mail", "id": .string(id)]
+        if peek { args["peek"] = true }
+        return MailDetail(site: site, try await tool("get", site: site, args))
     }
 
     func mailDraft(site: String, id: String) async throws -> MailDraftContent {
