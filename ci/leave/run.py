@@ -71,11 +71,11 @@ def dropped():
     fresh(seconds=20); cmd('ask', Q); until(lambda s: len(said(s)) > 10); away(); time.sleep(3); ctl(drop=True); time.sleep(4); back(); s = until(done, 40)
     ok('切出去時網路斷掉', done(s) and one(s), s)
 def long():
-    fresh(seconds=75); cmd('ask', Q); until(lambda s: len(said(s)) > 10); pid = st()['pid']; before = said(st())
+    fresh(seconds=130); cmd('ask', Q); until(lambda s: len(said(s)) > 10); pid = st()['pid']; before = said(st())
     away(); time.sleep(48); last = st(fresh=False)['at']; paused = time.time() - last; ctl(drop=True)
     back(); s = until(lambda s: s['pid'] and time.time() - s['at'] < 1.5, 20); gone = s['pid'] != pid
     if gone: print('App 在背景被系統收掉了', json.dumps(why(), ensure_ascii=False), flush=True); time.sleep(3); cmd('open')
-    s = until(lambda s: len(said(s)) > len(before) + 5, 12); mid = said(s); shot('long-1-back'); running = s['busy']; s = until(done, 60); shot('long-2-done')
+    s = until(lambda s: len(said(s)) > len(before) + 5, 12); mid = said(s); shot('long-1-back'); running = s['busy']; s = until(done, 120); shot('long-2-done')
     ok('切出去 48 秒，回來還在答', done(s) and one(s) and running and len(mid) > len(before), s, {'被 iOS 暫停了幾秒': round(paused, 1), '被系統收掉': gone})
 def early():
     fresh(); cmd('ask', Q); s = until(done); ctl(cfg={'route': 6000}); cmd('ask', '那前天呢？'); time.sleep(2); away(); time.sleep(1); ctl(drop=True); time.sleep(1); back(); time.sleep(1.5); mid = st(); s = until(lambda s: done(s) and said(s).count(END) == 2, 40)
@@ -84,8 +84,8 @@ def longdone():
     fresh(seconds=25); cmd('ask', Q); until(lambda s: len(said(s)) > 5); away(); time.sleep(5); ctl(drop=True); time.sleep(45); back(); t0 = time.time(); s = until(done, 20)
     ok('切出去 50 秒，回來已經答完', done(s) and one(s), s, {'回來幾秒看到': round(time.time() - t0, 1)})
 def killed():
-    fresh(seconds=40); cmd('ask', Q); until(lambda s: len(said(s)) > 10); pid = st()['pid']; away(); time.sleep(3); S('terminate', dev, B); time.sleep(8)
-    launch(); until(lambda s: s['pid'] != pid, 30); time.sleep(3); cmd('open'); s = until(lambda s: len(said(s)) > 10, 15); running = s['busy']; time.sleep(1); shot('killed-1-reopen'); s = until(done, 50); shot('killed-2-done')
+    fresh(seconds=100); cmd('ask', Q); until(lambda s: len(said(s)) > 10); pid = st()['pid']; away(); time.sleep(3); S('terminate', dev, B); time.sleep(8)
+    launch(); until(lambda s: s['pid'] != pid, 30); time.sleep(3); cmd('open'); s = until(lambda s: len(said(s)) > 10, 15); running = s['busy']; time.sleep(1); shot('killed-1-reopen'); s = until(done, 100); shot('killed-2-done')
     ok('App 被關掉，重開還在答', done(s) and one(s) and s['pid'] != pid and running, s)
 def killeddone():
     fresh(seconds=10); cmd('ask', Q); until(lambda s: len(said(s)) > 3); pid = st()['pid']; S('terminate', dev, B); time.sleep(14)
@@ -102,7 +102,10 @@ def stop():
     ok('按停止真的停，馬上再問也可以', first and done(s) and users(s) == 2, s)
 def offline():
     fresh(); [os.kill(int(p), 9) for p in sh('lsof', '-ti', 'tcp:8787', '-sTCP:LISTEN').split()]; time.sleep(1); cmd('ask', Q); time.sleep(5); s = st(); shot('offline'); 
-    subprocess.Popen(['node', 'ci/leave/console.mjs'], stdout=open('/tmp/console.log', 'a'), stderr=subprocess.STDOUT); time.sleep(3)
+    subprocess.Popen(['node', 'ci/leave/console.mjs'], stdout=open('/tmp/console.log', 'a'), stderr=subprocess.STDOUT)
+    for _ in range(40):
+        try: ctl(); break
+        except Exception: time.sleep(1)
     ok('沒網路時問：一句話說清楚，不會之後自己送出', not s['busy'] and len(notes(s)) == 1 and '沒有網路' in notes(s)[0] and ctl()['log']['chat'] == 0, s)
 def old():
     fresh(seconds=20, old=True); cmd('ask', Q); until(lambda s: len(said(s)) > 10); away(); time.sleep(3); ctl(drop=True); time.sleep(3); back(); s = until(lambda s: not s['busy'], 20); time.sleep(1); s = st()
@@ -121,7 +124,7 @@ def looks():
             shot(f'{name}-{look}')
     open('/tmp/sx-net.txt', 'w').write('on')
 ALL = [long, longdone, short, dropped, stop, old]
-G = {'g1': ALL, 'g2': ALL, 'g3': ALL, 'f5': [long, longdone, long], 'f3': [long, short, stop], 'f4': [dropped, longdone, old], 'f': [short, dropped, long, stop, longdone, old], 'f2': [long, short, dropped, stop, old, longdone], 'e': [looks, voice, early], 'd': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old, early]}
+G = {'h1': ALL + [offline], 'h2': ALL + [offline], 'h3': [killed, offline] + ALL, 'g1': ALL, 'g2': ALL, 'g3': ALL, 'f5': [long, longdone, long], 'f3': [long, short, stop], 'f4': [dropped, longdone, old], 'f': [short, dropped, long, stop, longdone, old], 'f2': [long, short, dropped, stop, old, longdone], 'e': [looks, voice, early], 'd': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old, early]}
 for f in G[group]:
     try: f()
     except Exception as e: results.append({'name': f.__name__, 'ok': False, 'error': repr(e)}); print('✗', f.__name__, repr(e), flush=True); json.dump(results, open(f'{OUT}/results-{group}.json', 'w'), ensure_ascii=False, indent=1)
