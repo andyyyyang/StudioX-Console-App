@@ -14,9 +14,6 @@ jobs:
       matrix:
         include:
           - {label: large-light, look: light, type: iPhone-17-Pro-Max, spare: iPhone-16-Pro-Max}
-          - {label: small-dark, look: dark, type: iPhone-SE-3rd-generation, spare: iPhone-16e}
-          - {label: small-light, look: light, type: iPhone-SE-3rd-generation, spare: iPhone-16e, only: "-only-testing:HomeThemeUITests/HomeThemeUITests/test1EditDates -only-testing:HomeThemeUITests/HomeThemeUITests/test4ManyThemes"}
-          - {label: large-dark, look: dark, type: iPhone-17-Pro-Max, spare: iPhone-16-Pro-Max, only: "-only-testing:HomeThemeUITests/HomeThemeUITests/test1EditDates -only-testing:HomeThemeUITests/HomeThemeUITests/test4ManyThemes"}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -27,6 +24,7 @@ jobs:
           rt=$(xcrun simctl list runtimes -j | python3 -c "import json,sys;print([r for r in json.load(sys.stdin)['runtimes'] if r['platform']=='iOS' and r['isAvailable']][-1]['identifier'])")
           echo "$rt"
           T=com.apple.CoreSimulator.SimDeviceType
+          echo "DEV2=$(xcrun simctl create t2 $T.iPhone-SE-3rd-generation "$rt")" >> "$GITHUB_ENV"
           echo "DEV=$(xcrun simctl create t1 $T.${{ matrix.type }} "$rt" || xcrun simctl create t1 $T.${{ matrix.spare }} "$rt")" >> "$GITHUB_ENV"
       - name: 編譯 App
         run: |
@@ -52,6 +50,7 @@ jobs:
             grep -q "TEST EXECUTE SUCCEEDED" "test-$2.log" || fail=1
             xcrun simctl shutdown "$1" || true
           }
+          run "$DEV2" small-dark dark
           run "$DEV" ${{ matrix.label }} ${{ matrix.look }} "${{ matrix.only }}"
           echo "FAIL=$fail" >> "$GITHUB_ENV"
       - name: 截圖提交回測試分支
@@ -59,8 +58,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          rm -rf ci/uitest/shots/${{ matrix.label }} && mkdir -p ci/uitest/shots/${{ matrix.label }}
+          rm -rf ci/uitest/shots/${{ matrix.label }} ci/uitest/shots/small-dark && mkdir -p ci/uitest/shots/${{ matrix.label }} ci/uitest/shots/small-dark
           for f in /tmp/home-theme-shots/*.png; do sips -Z 1700 -s format jpeg -s formatOptions 80 "$f" --out "ci/uitest/shots/${{ matrix.label }}/$(basename "${f%.png}").jpg" >/dev/null || true; done
           { grep -hE "error:|BUILD (SUCC|FAIL)" build.log | sort -u; for l in test-*.log; do echo "== $l"; grep -E "Test Case.*(passed|failed)|error:|EXECUTE" "$l" | cut -c1-3000; done; } > ci/uitest/shots/${{ matrix.label }}/result.txt 2>/dev/null || true
-          git add -f ci/uitest/shots/${{ matrix.label }} && git commit -q -m "測試截圖 [skip ci]" && { for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done; }
+          for f in ci/uitest/shots/${{ matrix.label }}/small-dark-*; do mv "$f" ci/uitest/shots/small-dark/; done; git add -A -f ci/uitest/shots && git commit -q -m "測試截圖 [skip ci]" && { for i in 1 2 3; do git pull -q --rebase && git push -q && break; sleep 5; done; }
       - run: test "$FAIL" = "0"
