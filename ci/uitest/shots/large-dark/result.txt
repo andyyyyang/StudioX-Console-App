@@ -1,0 +1,5 @@
+** BUILD SUCCEEDED **
+== test-large-dark.log
+Test Case '-[HomeThemeUITests.HomeThemeUITests test1EditDates]' passed (54.037 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test4ManyThemes]' passed (67.815 seconds).
+** TEST EXECUTE SUCCEEDED **
