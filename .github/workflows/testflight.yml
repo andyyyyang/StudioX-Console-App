@@ -175,6 +175,13 @@ jobs:
             cp "$RUNNER_TEMP/signing/profile.mobileprovision" "$dir/$uuid.mobileprovision"
           done
 
+      # Xcode 26 起 Metal 編譯工具要另外下載，有的 runner 沒先裝（Intel 那台就沒有）
+      - name: 缺 Metal 編譯工具就裝
+        run: |
+          if xcrun metal --version >/dev/null 2>&1; then echo "已經有了"; exit 0; fi
+          for i in 1 2 3; do xcodebuild -downloadComponent MetalToolchain && break; sleep 15; done
+          xcrun metal --version
+
       - name: 封存
         run: |
           set -o pipefail
