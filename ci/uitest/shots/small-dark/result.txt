@@ -1,0 +1,15 @@
+** BUILD SUCCEEDED **
+== test-small-dark.log
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test1EditDates] : XCTAssertTrue failed - Attributes: Application, 0x114635f40, pid: 7706, label: 'StudioX'
+Test Case '-[HomeThemeUITests.HomeThemeUITests test1EditDates]' failed (99.629 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test2WrongDates] : XCTAssertTrue failed - Attributes: Application, 0x115db4dc0, pid: 8657, label: 'StudioX'
+Test Case '-[HomeThemeUITests.HomeThemeUITests test2WrongDates]' failed (50.938 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test3PinAndBack]' passed (67.654 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test4ManyThemes]' passed (80.681 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test5ChangedMeanwhile] : XCTAssertTrue failed - Attributes: Application, 0x115ed6d00, pid: 15767, label: 'StudioX'
+Test Case '-[HomeThemeUITests.HomeThemeUITests test5ChangedMeanwhile]' failed (43.353 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test6Offline] : XCTAssertTrue failed - Attributes: Application, 0x116394640, pid: 17374, label: 'StudioX'
+Test Case '-[HomeThemeUITests.HomeThemeUITests test6Offline]' failed (43.668 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test7PreviewAndOthers]' passed (94.753 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test8PinnedPastAndBigText]' passed (92.489 seconds).
+** TEST EXECUTE FAILED **
