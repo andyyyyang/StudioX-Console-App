@@ -20,21 +20,34 @@ struct XenaHomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     hero
-                    // 現在的狀況：卡片左右滑
-                    if settings.shows(.cards) {
+                    // 現在的狀況：卡片左右滑（手機放在要處理的事下面）
+                    if settings.shows(.cards) && sizeClass == .regular {
                         StatusDeck()
                     }
-                    VStack(alignment: .leading, spacing: sizeClass == .regular ? 72 : 48) {
+                    VStack(alignment: .leading, spacing: sizeClass == .regular ? 72 : 44) {
                         // UI 截圖不放（模擬器每次都是還沒問過）
                         if model.push.permission == .notDetermined && !promptDismissed && !DemoServer.screenshots {
                             NotificationPrompt(dismissed: $promptDismissed)
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                         }
                         if settings.shows(.attention) { attention }
-                        if settings.shows(.decisions) { DecisionList() }
+                        if settings.shows(.decisions) && sizeClass == .regular { DecisionList() }
                     }
                     .pageWidth()
-                    .padding(.top, sizeClass == .regular ? 56 : 40)
+                    .padding(.top, sizeClass == .regular ? 56 : 20)
+                    if sizeClass != .regular {
+                        // 手機：先做完要處理的，再看每個網站
+                        if settings.shows(.cards) {
+                            StatusDeck()
+                                .padding(.top, 28)
+                        }
+                        if settings.shows(.decisions) {
+                            DecisionList()
+                                .pageWidth()
+                                .padding(.top, 36)
+                        }
+                    }
+                    Color.clear.frame(height: 0)
                     .padding(.bottom, 64)
                 }
             }
@@ -94,6 +107,11 @@ struct XenaHomeView: View {
                 parts.append(r.createdTotal > 0 ? "昨天\(site.name)有 \(r.createdTotal) 筆訂單、收款 \(ntd(cents: r.revenueCents))" : "昨天\(site.name)沒有新訂單")
             }
         }
+        // 手機：要處理的事就列在下面，不再念一次
+        if sizeClass != .regular {
+            let sales = parts.isEmpty ? "" : parts.joined(separator: "；") + "。"
+            return sales.isEmpty ? "其他都很順，有事我會先跟你說。" : sales
+        }
         var now: [String] = []
         if !b.awaiting.isEmpty { now.append("\(b.awaiting.count) 位客人在等回覆") }
         let ship = b.toShip.values.reduce(0) { $0 + $1.count }
@@ -135,7 +153,7 @@ struct XenaHomeView: View {
 
     private var hero: some View {
         let regular = sizeClass == .regular
-        let orb: CGFloat = regular ? 220 : 156
+        let orb: CGFloat = regular ? 220 : 92
         let light = orb * 2.6
         return VStack(spacing: 0) {
             HStack(alignment: .center, spacing: 14) {
@@ -153,6 +171,7 @@ struct XenaHomeView: View {
                 }
             }
             .pageWidth()
+            .frame(height: regular ? nil : 40)
 
             // Xena：置中的 3D 水珠，背後一團紫粉的光（介紹頁的開場）；點她也能問
             Button { model.showXena = true } label: {
@@ -162,16 +181,18 @@ struct XenaHomeView: View {
             }
             .buttonStyle(.press)
             .accessibilityLabel("問問Xena")
-            .padding(.top, regular ? 36 : 24)
+            .padding(.top, regular ? 36 : -26)
             // 光很大：畫在日期、招呼後面，不蓋到字
             .zIndex(-1)
 
-            presence
-                .padding(.top, regular ? 4 : 0)
+            if regular {
+                presence
+                    .padding(.top, 4)
+            }
 
             // 她說的話：招呼一行一行升起，接著一個字一個字說今天的狀況（水珠跟著說話）
-            VStack(spacing: regular ? 24 : 18) {
-                VStack(spacing: regular ? 10 : 6) {
+            VStack(spacing: regular ? 24 : 8) {
+                VStack(spacing: regular ? 10 : 2) {
                     RisingHeadline(
                         lines: [greeting.hello],
                         role: .lead,
@@ -205,10 +226,12 @@ struct XenaHomeView: View {
                     let written = await XenaLocal.shared.greeting(from: report, name: Self.callName(model.me?.name ?? ""))
                     model.greetings[report] = written ?? report
                 }
-                .textRole(.lead)
+                .textRole(regular ? .lead : .small)
                 .foregroundStyle(Theme.ink2)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 560)
+                // 手機：問 Xena、用說的都在下面那一條，拇指按得到，每一頁同一個位置
+                if regular {
                 HStack(spacing: 10) {
                     Button("問問Xena") { model.showXena = true }
                         .buttonStyle(.brand(.primary, size: .md, arrow: true))
@@ -222,14 +245,15 @@ struct XenaHomeView: View {
                     .buttonStyle(.press)
                     .accessibilityLabel("用說的問Xena")
                 }
-                .padding(.top, regular ? 12 : 6)
+                .padding(.top, 12)
+                }
             }
             .frame(maxWidth: .infinity)
             .pageWidth()
-            .padding(.top, regular ? 28 : 20)
+            .padding(.top, regular ? 28 : 12)
         }
-        .padding(.top, regular ? 40 : 16)
-        .padding(.bottom, regular ? 72 : 48)
+        .padding(.top, regular ? 40 : 8)
+        .padding(.bottom, regular ? 72 : 0)
     }
 
     /// 她在說話、查資料時才寫一行（平常不放字）
@@ -246,20 +270,24 @@ struct XenaHomeView: View {
     // MARK: 需要你看一下
 
     private var attention: some View {
-        AttentionList()
+        AttentionList(headless: sizeClass != .regular)
     }
 }
 
 /// Needs you（要處理）：客人在等回覆、已付款等出貨、營運異常…本來就得做的事（點了直接去處理）。首頁和「今天」卡片的 sheet 共用
 struct AttentionList: View {
+    var headless = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
         let items = model.briefing.attention(sites: model.sites)
         VStack(alignment: .leading, spacing: 28) {
-            SectionHead("要你處理") {
-                if model.briefing.loading {
-                    ProgressView().controlSize(.small)
+            // 手機的首頁：大標已經說「7 件事要處理」，這裡不再寫一次標題
+            if !headless {
+                SectionHead("要你處理") {
+                    if model.briefing.loading {
+                        ProgressView().controlSize(.small)
+                    }
                 }
             }
             if items.isEmpty {
@@ -292,14 +320,16 @@ struct AttentionList: View {
 private struct AttentionRow: View {
     let item: AttentionItem
     let site: SiteSummary?
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var regular: Bool { sizeClass == .regular }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: regular ? 16 : 14) {
             HeroIcon(item.icon, size: 18)
                 .foregroundStyle(item.tone.foreground)
                 .frame(width: 36, height: 36)
                 .background(item.tone.background, in: .rect(cornerRadius: Metric.radiusSm))
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: regular ? 4 : 1) {
                 Text(item.title)
                     .textRole(.h4)
                     .foregroundStyle(Theme.ink)
@@ -307,13 +337,18 @@ private struct AttentionRow: View {
                 Text(item.detail)
                     .textRole(.small)
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(2)
+                    .lineLimit(regular ? 2 : 1)
                     .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 8)
-            ArrowTile(glyph: "→", size: 28)
+            if regular {
+                ArrowTile(glyph: "→", size: 28)
+            } else {
+                HeroIcon("chevron-right", size: 14)
+                    .foregroundStyle(Theme.faint)
+            }
         }
-        .padding(.vertical, 18)
+        .padding(.vertical, regular ? 18 : 13)
         .contentShape(.rect)
     }
 }

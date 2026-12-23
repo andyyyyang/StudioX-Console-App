@@ -389,11 +389,11 @@ struct ConsoleSiteView: View {
             }
             HStack(spacing: 10) {
                 if let url = URL(string: d.siteURL ?? d.cmsURL) {
-                    Button("打開網站 ↗") { openURL(url) }
+                    Button("打開網站 ↗︎") { openURL(url) }
                         .buttonStyle(.brand(.ghost, size: .sm))
                 }
                 if let url = URL(string: "\(d.cmsURL)/login?sso=studiox") {
-                    Button("網站後台 ↗") { openURL(url) }
+                    Button("網站後台 ↗︎") { openURL(url) }
                         .buttonStyle(.brand(.ghost, size: .sm))
                 }
             }

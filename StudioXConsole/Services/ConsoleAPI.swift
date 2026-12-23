@@ -22,6 +22,10 @@ nonisolated enum APIError: LocalizedError {
     case scope(String)
     /// 還沒同意 Xena 使用雲端 AI（CloudAIConsentSheet）：資料不送出去
     case needsAIConsent
+    /// 連線斷了，不知道對方收到沒有（切到別的 App、鎖螢幕、訊號不穩）：先去問結果，不要重送
+    case dropped
+    /// Xena 說現在不行：running（同一串還在回答）、duplicate（這一句送過了）、busy（這張卡片正在執行）
+    case refused(code: String, message: String)
 
     var errorDescription: String? {
         switch self {
@@ -31,6 +35,8 @@ nonisolated enum APIError: LocalizedError {
         case .rpc(let message), .tool(let message): message
         case .scope(let message): message
         case .needsAIConsent: "要先同意 Xena 使用雲端 AI（設定 → AI 與隱私）"
+        case .dropped: "連線斷了，請再試一次"
+        case .refused(_, let message): message
         }
     }
 }
@@ -117,7 +123,8 @@ final class ConsoleAPI {
     /// 帶 token 送出；401 就換 token 再試一次。
     /// 讀資料的請求（GET、查詢的工具）連線斷了、逾時：多半是 App 放著一陣子、舊的連線已經死了（下拉重新整理第一次逾時、第二次才好）——
     /// 第一次只等 15 秒，換一條新的連線馬上再試一次，不讓你看到錯誤。寫入的不重送（避免做兩次）。
-    private func send(retryable: Bool? = nil, _ makeRequest: () throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
+    /// uncertain：斷線時分得出「沒送出去」（.offline）和「可能送到了」（.dropped）
+    private func send(retryable: Bool? = nil, uncertain: Bool = false, _ makeRequest: () throws -> URLRequest) async throws -> (Data, HTTPURLResponse) {
         if DemoServer.enabled { return DemoServer.respond(to: try makeRequest()) }
         var refreshedToken = false
         var reconnected = false
@@ -136,8 +143,10 @@ final class ConsoleAPI {
                     await freshConnections()
                     continue
                 }
-                throw APIError.offline
+                Connection.shared.lost()
+                throw uncertain && !Self.neverSent.contains(error.code) ? APIError.dropped : APIError.offline
             }
+            Connection.shared.reached()
             guard let http = response as? HTTPURLResponse else { throw APIError.http(0) }
             if http.statusCode == 401 {
                 if !refreshedToken {
@@ -153,6 +162,9 @@ final class ConsoleAPI {
 
     /// 連線死掉的樣子（換一條新的連線通常就好）
     private static let stale: Set<URLError.Code> = [.timedOut, .networkConnectionLost, .cannotConnectToHost, .secureConnectionFailed]
+
+    /// 這幾種一定還沒送出去
+    private static let neverSent: Set<URLError.Code> = [.notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .dataNotAllowed, .internationalRoamingOff]
 
     /// 之後的請求都開新的連線（App 從背景回來、下拉重新整理：舊的連線可能已經被網路斷掉了）
     func freshConnections() async {
@@ -564,14 +576,20 @@ final class ConsoleAPI {
     }
 
     private func copilotError(_ data: Data, _ status: Int) -> APIError {
-        if let message = (try? json(data))?["error"]?.string { return .tool(message) }
-        return .http(status)
+        guard let body = try? json(data), let message = body["error"]?.string else { return .http(status) }
+        if let code = body["code"]?.string, ["running", "duplicate", "busy"].contains(code) { return .refused(code: code, message: message) }
+        return .tool(message)
     }
 
-    /// 能不能用、最近的一串（thread＝nil）或指定的一串
-    func copilotState(thread: String? = nil) async throws -> CopilotStateDTO {
+    /// 能不能用、最近的一串（thread＝nil）或指定的一串。message：送出那一句的編號（新的伺服器看它，舊的看 thread）
+    func copilotState(thread: String? = nil, message: String? = nil) async throws -> CopilotStateDTO {
         var c = URLComponents(url: ConsoleConfig.baseURL.appending(path: "api/copilot"), resolvingAgainstBaseURL: false)!
-        if let thread { c.queryItems = [URLQueryItem(name: "thread", value: thread)] }
+        if let thread {
+            c.queryItems = [URLQueryItem(name: "thread", value: thread)]
+        }
+        if let message {
+            c.queryItems = (c.queryItems ?? []) + [URLQueryItem(name: "message", value: message)]
+        }
         let url = c.url!
         let (data, http) = try await send { URLRequest(url: url) }
         guard http.statusCode == 200 else { throw copilotError(data, http.statusCode) }
@@ -595,9 +613,15 @@ final class ConsoleAPI {
         if let typed { body["typed"] = .string(typed) }
         if let thread { body["threadId"] = .string(thread) }
         let payload: JSONValue = .object(body)
-        let (data, http) = try await send { try copilotRequest("api/copilot/confirm", method: "POST", body: payload) }
+        let (data, http) = try await send(uncertain: true) { try copilotRequest("api/copilot/confirm", method: "POST", body: payload) }
         guard http.statusCode == 200 else { throw copilotError(data, http.statusCode) }
         return try JSONDecoder().decode(ConfirmResponseDTO.self, from: data)
+    }
+
+    /// 按了「停止」：離開 App 她會繼續答完，所以停下來要另外說
+    func copilotStop(message: String) async {
+        let payload: JSONValue = ["messageId": .string(message)]
+        _ = try? await send { try copilotRequest("api/copilot/stop", method: "POST", body: payload) }
     }
 
     /// 上傳一份文件給 Xena（App 在對話裡附上 .md／.txt）：存成草稿，對話裡帶草稿編號
@@ -617,11 +641,14 @@ final class ConsoleAPI {
     }
 
     /// 跟 Xena 說一句話：SSE 串流（每個事件一行 data: JSON），和網頁版同一個端點
-    func copilotChat(message: String, thread: String?, answering: String?) -> AsyncThrowingStream<CopilotEvent, any Error> {
+    func copilotChat(message: String, id: String, thread: String?, answering: String?) -> AsyncThrowingStream<CopilotEvent, any Error> {
         var body: [String: JSONValue] = [
             "message": .string(message),
             "page": ["path": "/app", "title": "StudioX App"],
         ]
+        // 切到別的 App、鎖螢幕時手機會斷線：她照樣答完存起來，回來再看（id 是這一句的編號，同一句不會答兩次）
+        body["detach"] = true
+        body["messageId"] = .string(id)
         if let thread { body["threadId"] = .string(thread) }
         if let answering { body["answering"] = .string(answering) }
         let payload: JSONValue = .object(body)
@@ -651,8 +678,15 @@ final class ConsoleAPI {
                         }
                     }
                     continuation.finish()
-                } catch {
+                } catch let error as APIError {
                     continuation.finish(throwing: error)
+                } catch is CancellationError {
+                    continuation.finish(throwing: CancellationError())
+                } catch let error as URLError where error.code == .cancelled {
+                    continuation.finish(throwing: CancellationError())
+                } catch {
+                    // 聽到一半斷線（什麼錯都有可能：-1005、-1001、連線被系統收掉）
+                    continuation.finish(throwing: APIError.dropped)
                 }
             }
             continuation.onTermination = { _ in task.cancel() }
@@ -666,7 +700,15 @@ final class ConsoleAPI {
             r.timeoutInterval = 160
             r.setValue("text/event-stream", forHTTPHeaderField: "accept")
             r.setValue("Bearer \(try await accessToken(forceRefresh: attempt > 0))", forHTTPHeaderField: "authorization")
-            let (bytes, response) = try await URLSession.shared.bytes(for: r)
+            let bytes: URLSession.AsyncBytes
+            let response: URLResponse
+            do {
+                (bytes, response) = try await URLSession.shared.bytes(for: r)
+            } catch let error as URLError where error.code != .cancelled {
+                Connection.shared.lost()
+                throw Self.neverSent.contains(error.code) ? APIError.offline : APIError.dropped
+            }
+            Connection.shared.reached()
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 401 && attempt == 0 { continue }
             if status == 401 {

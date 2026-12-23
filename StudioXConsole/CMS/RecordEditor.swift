@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 打開一筆資料：特別的幾種有自己的畫面（會員、攤位菜單、黃毛丫頭的 FAQ 頁、信箱），其他用通用的編輯畫面
+/// 打開一筆資料：特別的幾種有自己的畫面（會員、攤位菜單、首頁主題、黃毛丫頭的 FAQ 頁、信箱），其他用通用的編輯畫面
 struct RecordView: View {
     let site: String
     let entity: String
@@ -17,6 +17,8 @@ struct RecordView: View {
                 MemberView(site: site, memberID: id)
             } else if entity == "stall_menu" {
                 StallMenuView(site: site)
+            } else if entity == "home_theme" {
+                HomeThemeView(site: site)
             } else if entity == "mailbox", let id {
                 MailboxItemView(site: site, itemID: id)
             } else if entity == "campaign", let id {
@@ -305,7 +307,9 @@ struct RecordEditor: View {
     private var fields: [FieldSpec] {
         guard let schema else { return [] }
         let list = mode == .create ? schema.createFields : schema.fields
-        let hidden = Self.hiddenFields[entity] ?? []
+        var hidden = Self.hiddenFields[entity] ?? []
+        // 首頁主題有自己的頁面，網站設定裡就不重複（那裡只有代號，看不出是哪一個）
+        if entity == "site_settings", model.schemas[site]?.entity("home_theme") != nil { hidden = ["homeSkin", "homeSkinEnabled"] }
         return list.filter { !Self.operationKeys.contains($0.key) && !hidden.contains($0.key) }
     }
 
@@ -582,11 +586,11 @@ struct RecordEditor: View {
             Rule()
             HStack(spacing: 10) {
                 if let url = (detail["publicUrl"]?.string).flatMap(URL.init(string:)) {
-                    Button("在網站上看 ↗") { openURL(url) }
+                    Button("在網站上看 ↗︎") { openURL(url) }
                         .buttonStyle(.brand(.ghost, size: .sm))
                 }
                 if let url = (detail["adminUrl"]?.string).flatMap(URL.init(string:)) {
-                    Button("在後台打開 ↗") { openURL(url) }
+                    Button("在後台打開 ↗︎") { openURL(url) }
                         .buttonStyle(.brand(.ghost, size: .sm))
                 }
                 Spacer()

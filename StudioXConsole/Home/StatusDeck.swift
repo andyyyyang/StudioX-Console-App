@@ -10,7 +10,8 @@ struct StatusDeck: View {
     @Namespace private var zoom
 
     private var cards: [StatusCard] {
-        [StatusCard(id: "today", site: nil)] + model.sites.map { StatusCard(id: $0.id, site: $0) }
+        // 手機：「今天」要處理幾件、誰在等，首頁上面已經列了，這裡只放每個網站
+        (sizeClass == .regular ? [StatusCard(id: "today", site: nil)] : []) + model.sites.map { StatusCard(id: $0.id, site: $0) }
     }
 
     var body: some View {
@@ -53,7 +54,7 @@ struct StatusDeck: View {
             .scrollPosition(id: $current)
 
             if all.count > 1 && !regular {
-                PageDots(count: all.count, index: all.firstIndex { $0.id == (current ?? "today") } ?? 0)
+                PageDots(count: all.count, index: all.firstIndex { $0.id == current } ?? 0)
             }
         }
         .sheet(item: Bindable(model).deckSheet) { sheet in

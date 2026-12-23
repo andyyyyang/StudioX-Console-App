@@ -24,7 +24,8 @@ struct XenaChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
-                        if let problem = session.problem {
+                        // 沒網路：標題下面已經說了
+                        if let problem = session.problem, Connection.shared.online {
                             Text(problem)
                                 .font(.system(size: 13))
                                 .foregroundStyle(Theme.muted)
@@ -69,7 +70,7 @@ struct XenaChatView: View {
                             Text("Xena")
                                 .font(.system(size: 15, weight: .semibold))
                                 .foregroundStyle(Theme.ink)
-                            Text(session.isBusy ? session.mood.label : (session.threadTitle ?? "你的店長"))
+                            Text(!Connection.shared.online ? (session.isBusy ? "沒有網路・連上就接著看" : "沒有網路") : session.isBusy ? session.mood.label : (session.threadTitle ?? "你的店長"))
                                 .font(.system(size: 12))
                                 .foregroundStyle(Theme.muted)
                                 .lineLimit(1)
@@ -93,6 +94,12 @@ struct XenaChatView: View {
             }
         }
         .task { await session.loadLatest() }
+        // 沒網路沒送出去的那一句：放回輸入框
+        .onChange(of: session.unsent, initial: true) {
+            guard let text = session.unsent else { return }
+            session.unsent = nil
+            if draft.isEmpty { draft = text }
+        }
     }
 
     /// 建議問的：正在看的網站、訂單排第一
@@ -795,6 +802,12 @@ private struct ThreadListView: View {
 /// Xena 現在看著的事（手機 tab bar 上的 Xena、iPad 側欄上面輪播）
 private func xenaStatusLines(_ model: AppModel) -> [String] {
     let b = model.briefing
+    // 沒網路：每一頁都從這裡看得到現在看的是幾點的資料
+    if !Connection.shared.online {
+        return [b.updatedAt.map { "沒有網路・\($0.clockText) 的資料" } ?? "沒有網路"]
+    }
+    // 手機：待辦的數字首頁、收件匣都寫了，這裡就是問她的地方
+    if !model.regular { return ["問 Xena，或交代她做事"] }
     var out = ["值班中・看著 \(model.sites.count) 個網站"]
     if !b.awaiting.isEmpty { out.append("\(b.awaiting.count) 位客人在等回覆") }
     let ship = b.toShip.values.reduce(0) { $0 + $1.count }
@@ -814,7 +827,7 @@ private struct XenaStatusText: View {
         TimelineView(.periodic(from: .now, by: 4)) { context in
             let all = xenaStatusLines(model)
             let index = Int(context.date.timeIntervalSinceReferenceDate / 4) % max(all.count, 1)
-            Text(model.xena.isBusy ? model.xena.mood.label : all[index])
+            Text(model.xena.isBusy ? model.xena.mood.label : all[index % max(all.count, 1)])
                 .font(font)
                 .foregroundStyle(color)
                 .lineLimit(1)
@@ -836,7 +849,8 @@ struct XenaAccessory: View {
                 HStack(spacing: 6) {
                     XenaOrb(mood: model.xena.mood, size: 20, pulse: model.xena.pulse)
                         .padding(.vertical, -6)
-                    XenaStatusText()
+                        .saturation(Connection.shared.online ? 1 : 0)
+                    XenaStatusText(color: Connection.shared.online ? Theme.muted : Theme.ink)
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 8)
