@@ -975,7 +975,7 @@ private struct ShipmentSection: View {
                     }
                     .buttonStyle(.brand(.ghost, size: .sm))
                     if let url = shipment.carrierTrackURL {
-                        Button("到黑貓查 ↗") { openURL(url) }
+                        Button("到黑貓查 ↗︎") { openURL(url) }
                             .buttonStyle(.brand(.ghost, size: .sm))
                     }
                 }

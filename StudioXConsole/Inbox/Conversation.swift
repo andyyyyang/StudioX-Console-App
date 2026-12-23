@@ -69,7 +69,7 @@ struct XenaConversationView: View {
                             .padding(.top, 14)
                     }
                     if !desk, let admin = d.adminURL ?? model.site(site)?.adminURL {
-                        Button { openURL(admin) } label: { Text("這個網站要到後台回覆 ↗") }
+                        Button { openURL(admin) } label: { Text("這個網站要到後台回覆 ↗︎") }
                             .buttonStyle(.brand(.ghost, size: .md, fullWidth: true))
                             .padding(.top, 24)
                     }

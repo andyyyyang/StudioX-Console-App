@@ -297,7 +297,7 @@ private struct KeyEditSheet: View {
                 field(f)
             }
             if let doc = vault.provider(provider)?.doc {
-                Link("到哪裡拿金鑰 ↗", destination: doc)
+                Link("到哪裡拿金鑰 ↗︎", destination: doc)
                     .font(.brand(14, .medium))
                     .foregroundStyle(Theme.accentText)
             }
