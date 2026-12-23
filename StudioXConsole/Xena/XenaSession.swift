@@ -364,8 +364,8 @@ final class XenaSession {
                         }
                         return
                     }
-                } else {
-                    // 剛送到、還沒開始：等一下再看；一直沒有就是沒送到
+                } else if !running {
+                    // 找不到：再看幾次，一直沒有就是沒送到（送到了、還沒開始答的，running 是 true，接著等）
                     missing += 1
                     if missing >= 4 {
                         if items.isEmpty, let latest = try? await api.copilotState() {
