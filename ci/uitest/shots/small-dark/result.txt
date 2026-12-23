@@ -1,15 +1,16 @@
 ** BUILD SUCCEEDED **
 == test-small-dark.log
-/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test1EditDates] : XCTAssertTrue failed - Attributes: Application, 0x114635f40, pid: 7706, label: 'StudioX'
-Test Case '-[HomeThemeUITests.HomeThemeUITests test1EditDates]' failed (99.629 seconds).
-/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test2WrongDates] : XCTAssertTrue failed - Attributes: Application, 0x115db4dc0, pid: 8657, label: 'StudioX'
-Test Case '-[HomeThemeUITests.HomeThemeUITests test2WrongDates]' failed (50.938 seconds).
-Test Case '-[HomeThemeUITests.HomeThemeUITests test3PinAndBack]' passed (67.654 seconds).
-Test Case '-[HomeThemeUITests.HomeThemeUITests test4ManyThemes]' passed (80.681 seconds).
-/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test5ChangedMeanwhile] : XCTAssertTrue failed - Attributes: Application, 0x115ed6d00, pid: 15767, label: 'StudioX'
-Test Case '-[HomeThemeUITests.HomeThemeUITests test5ChangedMeanwhile]' failed (43.353 seconds).
-/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:68: error: -[HomeThemeUITests.HomeThemeUITests test6Offline] : XCTAssertTrue failed - Attributes: Application, 0x116394640, pid: 17374, label: 'StudioX'
-Test Case '-[HomeThemeUITests.HomeThemeUITests test6Offline]' failed (43.668 seconds).
-Test Case '-[HomeThemeUITests.HomeThemeUITests test7PreviewAndOthers]' passed (94.753 seconds).
-Test Case '-[HomeThemeUITests.HomeThemeUITests test8PinnedPastAndBigText]' passed (92.489 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:99: error: -[HomeThemeUITests.HomeThemeUITests test1EditDates] : Failed to not hittable: Button, {{192.5, 396.5}, {162.5, 44.0}}, label: '儲存日期'
+Test Case '-[HomeThemeUITests.HomeThemeUITests test1EditDates]' failed (89.423 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:71: error: -[HomeThemeUITests.HomeThemeUITests test2WrongDates] : Failed to not hittable: DatePicker, {{20.0, 346.0}, {159.0, 34.5}}
+Test Case '-[HomeThemeUITests.HomeThemeUITests test2WrongDates]' failed (72.954 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test3PinAndBack]' passed (69.831 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test4ManyThemes]' passed (77.511 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:174: error: -[HomeThemeUITests.HomeThemeUITests test5ChangedMeanwhile] : Failed to not hittable: Button, {{192.5, 396.5}, {162.5, 44.0}}, label: '儲存日期'
+Test Case '-[HomeThemeUITests.HomeThemeUITests test5ChangedMeanwhile]' failed (41.325 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:199: error: -[HomeThemeUITests.HomeThemeUITests test6Offline] : Failed to not hittable: Button, {{192.5, 396.5}, {162.5, 44.0}}, label: '儲存日期'
+Test Case '-[HomeThemeUITests.HomeThemeUITests test6Offline]' failed (40.718 seconds).
+/Users/runner/work/StudioX-Console-App/StudioX-Console-App/ci/uitest/HomeThemeUITests/HomeThemeUITests.swift:65: error: -[HomeThemeUITests.HomeThemeUITests test7PreviewAndOthers] : XCTAssertTrue failed - 沒看到「管理」：標籤頁列 ｜ 問問Xena ｜ 用說的問Xena ｜ 今天 ｜ 網站 ｜ 訂單 ｜ 收件匣 ｜ Xena，值班中 ｜ 2 位客人在等回覆 ｜ hi-microphone ｜ 搜尋 ｜ 訂單 ｜ 搜尋 ｜ 選取 ｜ 搜尋 ｜ 訂單 ｜ 搜尋 ｜ 選取 ｜ hi-magnifying-glass ｜ 垂直捲軸, 2頁 ｜ 晨麥手作 ｜ 訂單 ｜ 林小涵、#CM-24100612・11:15、NT$1,120、已付款 ｜ 陳柏宇、#CM-24100611・06:15、NT$860、已付款 ｜ 王怡君、匯款、#CM-24100610・01:15、NT$2,140、已付款 ｜ 張家豪、#CM-24100609・12/22 20:15、NT$640、已付款 ｜ 李思妤、#CM-24100608・12/22 15:15、NT$1,590、已付款 ｜ 黃冠廷、#CM-24100607・12/22 10:15、NT$990、已付款 ｜ 林小涵 ｜ #CM-24100612・11:15 ｜ NT$1,120 ｜ 已付款 ｜ 陳柏宇 ｜ #CM-24100611・06:15 ｜ NT$860 ｜ 已付款 ｜ 王怡君 ｜ 匯款 ｜ #CM-24100610・01:15 ｜ NT$2,140 ｜ 已付款 ｜ 張家豪 ｜ #CM-24100609・12/22 20:15 ｜ NT$640 ｜ 已付款 ｜ 李思妤 ｜ #CM-24100608・12/22 15:15 ｜ NT$1,590 ｜ 已付款 ｜ 黃冠廷 ｜ #CM-24100607・12/22 10:15 ｜ NT$990 ｜ 已付款 ｜ 等出貨 ｜ 待付款 ｜ 已出貨 ｜ 已完成 ｜ 已取消 ｜ 全部
+Test Case '-[HomeThemeUITests.HomeThemeUITests test7PreviewAndOthers]' failed (109.159 seconds).
+Test Case '-[HomeThemeUITests.HomeThemeUITests test8PinnedPastAndBigText]' passed (97.224 seconds).
 ** TEST EXECUTE FAILED **
