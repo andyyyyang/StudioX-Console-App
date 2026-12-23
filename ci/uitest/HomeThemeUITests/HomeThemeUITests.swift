@@ -6,8 +6,18 @@ final class HomeThemeUITests: XCTestCase {
     private let control = "/tmp/home-theme-control.json"
     private let label = ProcessInfo.processInfo.environment["SHOT_LABEL"] ?? "iphone"
 
+    /// 首頁的水珠一直在動，XCTest 每一步都等「畫面停下來」等到逾時：不等它（測試自己等看得到的字）
+    private static let skipIdle: Void = {
+        guard let cls = NSClassFromString("XCUIApplicationProcess") else { return }
+        let one: @convention(block) (AnyObject, Bool) -> Void = { _, _ in }
+        let two: @convention(block) (AnyObject, Bool, Bool) -> Void = { _, _, _ in }
+        if let m = class_getInstanceMethod(cls, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:")) { method_setImplementation(m, imp_implementationWithBlock(one)) }
+        if let m = class_getInstanceMethod(cls, NSSelectorFromString("waitForQuiescenceIncludingAnimationsIdle:isPreEvent:")) { method_setImplementation(m, imp_implementationWithBlock(two)) }
+    }()
+
     override func setUp() {
         continueAfterFailure = false
+        _ = Self.skipIdle
         try? FileManager.default.removeItem(atPath: control)
     }
 
