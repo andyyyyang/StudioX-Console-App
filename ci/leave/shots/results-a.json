@@ -1,0 +1,72 @@
+[
+ {
+  "name": "切出去 5 秒",
+  "ok": true,
+  "said": "沒出貨**：林小姐的蛋捲禮盒、Kevin 的公司禮品。都是今天下午要交給黑貓的。\n\n要不要我先把出貨單準備好？（答完了）",
+  "notes": [],
+  "users": 1,
+  "log": {
+   "chat": 1,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 1,
+   "drops": 0
+  },
+  "extra": null
+ },
+ {
+  "name": "切出去時網路斷掉",
+  "ok": true,
+  "said": "沒出貨**：林小姐的蛋捲禮盒、Kevin 的公司禮品。都是今天下午要交給黑貓的。\n\n要不要我先把出貨單準備好？（答完了）",
+  "notes": [],
+  "users": 1,
+  "log": {
+   "chat": 1,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 1,
+   "drops": 1
+  },
+  "extra": null
+ },
+ {
+  "name": "切出去 48 秒，回來還在答",
+  "ok": true,
+  "said": "沒出貨**：林小姐的蛋捲禮盒、Kevin 的公司禮品。都是今天下午要交給黑貓的。\n\n要不要我先把出貨單準備好？（答完了）",
+  "notes": [],
+  "users": 1,
+  "log": {
+   "chat": 1,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 1,
+   "drops": 1
+  },
+  "extra": {
+   "被 iOS 暫停了幾秒": 14.8
+  }
+ },
+ {
+  "name": "按停止真的停，馬上再問也可以",
+  "ok": true,
+  "said": "沒出貨**：林小姐的蛋捲禮盒、Kevin 的公司禮品。都是今天下午要交給黑貓的。\n\n要不要我先把出貨單準備好？（答完了）",
+  "notes": [],
+  "users": 2,
+  "log": {
+   "chat": 2,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 1,
+   "finished": 1,
+   "drops": 0
+  },
+  "extra": null
+ }
+]
