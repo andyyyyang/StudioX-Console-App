@@ -281,7 +281,7 @@ struct InboxList: View {
     @State private var proposal: Proposal?
     @State private var quickAction: InboxQuickAction?
     /// 有網站可以從 App 寄新信（網站後台有 send_email）
-    private var canCompose: Bool { model.sites.contains { $0.tools.contains("send_email") } }
+    private var canCompose: Bool { model.sites.contains { $0.tools.contains("send_email") || $0.hasMailbox } }
 
     private var composeButton: some View {
         Button { composing = true } label: {
@@ -379,7 +379,14 @@ struct InboxList: View {
                 ToolbarItem(placement: .topBarTrailing) { SearchToggle(shown: $searching, text: $search) }
             }
         }
-        .sheet(isPresented: $composing) { ComposeEmailView() }
+        .sheet(isPresented: $composing) {
+            // 每個能寄信的網站都有新信箱了就用新的（副本、附件、草稿）；還有舊的就照舊
+            if model.sites.allSatisfy({ !$0.tools.contains("send_email") || $0.hasMailbox }) {
+                MailWriteView(request: MailWriteRequest(site: "", content: MailDraftContent()))
+            } else {
+                ComposeEmailView()
+            }
+        }
         .confirmSheet($proposal, siteName: { model.site($0)?.name ?? $0 }) { _ in
             if let quickAction { finished(quickAction) }
         }

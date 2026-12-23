@@ -429,6 +429,8 @@ nonisolated enum DemoServer {
             guard site == "studiox.tw" else { return nil }
             return args["status"]?.string == "all" ? history(inquiryHistory, key: "items", args: args) : inquiries
         case ("get", "inquiry"): return inquiryDetail
+        case ("list", "mail"): return text(MailDemo.list(args))
+        case ("get", "mail"): return MailDemo.get(args["id"]?.string ?? "m:1").flatMap(text)
         case ("list", "mailbox"): return site == "chenmai.studiox.tw" ? mailbox : #"{"items":[]}"#
         case ("list", "product"): return products
         case ("list", "campaign"): return campaigns
@@ -441,6 +443,10 @@ nonisolated enum DemoServer {
         case ("list", _): return #"{"items":[]}"#
         default: return nil
         }
+    }
+
+    private static func text(_ json: JSONValue) -> String? {
+        (try? JSONEncoder().encode(json)).map { String(decoding: $0, as: UTF8.self) }
     }
 
     private static func parse(_ json: String) -> JSONValue {
@@ -465,7 +471,7 @@ nonisolated enum DemoServer {
 
     // MARK: 我與網站
 
-    private static let shopTools = #"["list","get","search","update","create","delete","set_images","update_order","bulk_update_orders","refund_order","confirm_bank_transfer","ops_report","reply_support","reply_xena","traffic_report","search_report","issue_coupons","send_campaign","send_line_campaign","send_promotion","manage_notification","recompute_tiers","test_integration"]"#
+    private static let shopTools = #"["list","get","search","update","create","delete","set_images","update_order","bulk_update_orders","refund_order","confirm_bank_transfer","ops_report","reply_support","reply_xena","mail_action","mail_send","mail_draft","traffic_report","search_report","issue_coupons","send_campaign","send_line_campaign","send_promotion","manage_notification","recompute_tiers","test_integration"]"#
     private static let studioTools = #"["list","get","search","update","create","delete","set_images","traffic_report","search_report","reply_support","reply_xena"]"#
     private static let basicTools = #"["list","get","search","update","traffic_report"]"#
 
