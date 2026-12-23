@@ -63,7 +63,15 @@ struct XenaVoiceView: View {
         .onDisappear { c.end() }
         .onChange(of: model.xena.revision) { c.sessionChanged() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background { c.leave() }
+            if phase == .background {
+                if case .failed = c.state {
+                    // 沒開起來（例如去設定開麥克風）：關掉，回來重新開
+                    c.end()
+                    model.showVoice = false
+                } else {
+                    c.leave()
+                }
+            }
             if phase == .active, !model.lock.locked { c.comeBack() }
         }
         // 鎖著的時候不出聲，解鎖了才接著說
