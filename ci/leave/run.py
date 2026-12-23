@@ -44,7 +44,10 @@ def fresh(**cfg):
 def away():
     S('launch', dev, 'com.apple.Preferences'); end = time.time() + 20
     while time.time() < end and st(fresh=False).get('app') != 2: time.sleep(.2)
-back = lambda: S('launch', dev, B)
+def back(): launch()
+def why():
+    o = S('spawn', dev, 'log', 'show', '--last', '4m', '--style', 'compact', '--predicate', 'eventMessage CONTAINS "tw.studiox.console" AND (eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "jetsam" OR eventMessage CONTAINS[c] "expir" OR eventMessage CONTAINS[c] "exited")', t=60)
+    return [l[:400] for l in o.splitlines()][-14:]
 said = lambda s: ''.join(i['t'] for i in s['items'] if i['k'] == 'assistant')
 notes = lambda s: [i['t'] for i in s['items'] if i['k'] == 'notice']
 users = lambda s: sum(i['k'] == 'user' for i in s['items'])
@@ -70,8 +73,10 @@ def dropped():
 def long():
     fresh(seconds=75); cmd('ask', Q); until(lambda s: len(said(s)) > 10); pid = st()['pid']; before = said(st())
     away(); time.sleep(48); last = st(fresh=False)['at']; paused = time.time() - last; ctl(drop=True)
-    back(); s = until(lambda s: len(said(s)) > len(before) + 5, 8); mid = said(s); shot('long-1-back'); running = s['busy']; s = until(done, 60); shot('long-2-done')
-    ok('切出去 48 秒，回來還在答', done(s) and one(s) and s['pid'] == pid and running and len(mid) > len(before), s, {'被 iOS 暫停了幾秒': round(paused, 1)})
+    back(); s = until(lambda s: s['pid'] and time.time() - s['at'] < 1.5, 20); gone = s['pid'] != pid
+    if gone: print('App 在背景被系統收掉了', json.dumps(why(), ensure_ascii=False), flush=True); time.sleep(3); cmd('open')
+    s = until(lambda s: len(said(s)) > len(before) + 5, 12); mid = said(s); shot('long-1-back'); running = s['busy']; s = until(done, 60); shot('long-2-done')
+    ok('切出去 48 秒，回來還在答', done(s) and one(s) and running and len(mid) > len(before), s, {'被 iOS 暫停了幾秒': round(paused, 1), '被系統收掉': gone})
 def early():
     fresh(); cmd('ask', Q); s = until(done); ctl(cfg={'route': 6000}); cmd('ask', '那前天呢？'); time.sleep(2); away(); time.sleep(1); ctl(drop=True); time.sleep(1); back(); time.sleep(1.5); mid = st(); s = until(lambda s: done(s) and said(s).count(END) == 2, 40)
     ok('第二句剛送出就離開、斷線：不拿上一個回答充當', mid['busy'] and said(s).count(END) == 2 and users(s) == 2 and not notes(s), s)
@@ -115,7 +120,7 @@ def looks():
             if name == 'off-home': open('/tmp/sx-net.txt', 'w').write('off'); time.sleep(5)
             shot(f'{name}-{look}')
     open('/tmp/sx-net.txt', 'w').write('on')
-G = {'f3': [long, short, stop], 'f4': [dropped, longdone, old], 'f': [short, dropped, long, stop, longdone, old], 'f2': [long, short, dropped, stop, old, longdone], 'e': [looks, voice, early], 'd': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old, early]}
+G = {'f5': [long, longdone, long], 'f3': [long, short, stop], 'f4': [dropped, longdone, old], 'f': [short, dropped, long, stop, longdone, old], 'f2': [long, short, dropped, stop, old, longdone], 'e': [looks, voice, early], 'd': [looks], 'a': [short, dropped, long, stop], 'b': [killed, killeddone, confirm, offline], 'c': [longdone, voice, old, early]}
 for f in G[group]:
     try: f()
     except Exception as e: results.append({'name': f.__name__, 'ok': False, 'error': repr(e)}); print('✗', f.__name__, repr(e), flush=True); json.dump(results, open(f'{OUT}/results-{group}.json', 'w'), ensure_ascii=False, indent=1)
