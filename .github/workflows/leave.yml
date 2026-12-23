@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        g: [f3, f4, f5]
+        g: [f3, f4, f5, b]
     steps:
       - uses: actions/checkout@v5
         with: {fetch-depth: 1}
