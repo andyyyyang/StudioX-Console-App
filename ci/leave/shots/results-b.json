@@ -1,7 +1,7 @@
 [
  {
   "name": "App 被關掉，重開還在答",
-  "ok": true,
+  "ok": false,
   "said": "*2 筆還沒出貨**：林小姐的蛋捲禮盒、Kevin 的公司禮品。都是今天下午要交給黑貓的。\n\n要不要我先把出貨單準備好？",
   "notes": [],
   "users": 1,
@@ -14,7 +14,40 @@
    "finished": 1,
    "drops": 0
   },
-  "extra": null
+  "extra": null,
+  "state": {
+   "at": 1798018086.085578,
+   "busy": false,
+   "pid": 18560,
+   "items": [
+    {
+     "k": "user",
+     "t": "昨天賣了多少？"
+    },
+    {
+     "k": "tool",
+     "t": "ok"
+    },
+    {
+     "t": "昨天晨麥手作有 **9 筆訂單**，收款 NT$14,820，比前天多 2 筆。\n\n- 手工蛋捲禮盒 ×6\n- 海鹽奶油酥 ×4\n- 抹茶夾心 ×3\n\n還有 **2 筆還沒出貨**：林小姐的蛋捲禮盒、Kevin 的公司禮品。都是今天下午要交給黑貓的。\n\n要不要我先把出貨單準備好？",
+     "k": "assistant"
+    }
+   ],
+   "app": 0,
+   "deciding": 0,
+   "phase": "idle",
+   "lines": [],
+   "voice": "off",
+   "reply": ""
+  },
+  "hits": [
+   "POST /api/copilot/chat",
+   "GET /api/copilot?thread=b822f0ce-f3fa-4a17-a339-d65b9d13f34e&message=4317e8f0-300a-4932-8d10-4a64854189b4",
+   "GET /api/copilot?thread=b822f0ce-f3fa-4a17-a339-d65b9d13f34e&message=4317e8f0-300a-4932-8d10-4a64854189b4",
+   "POST /ctl",
+   "POST /ctl",
+   "POST /ctl"
+  ]
  },
  {
   "name": "App 被關掉，重開已經答完",
@@ -53,22 +86,8 @@
   }
  },
  {
-  "name": "沒網路時問：一句話說清楚，不會之後自己送出",
-  "ok": true,
-  "said": "",
-  "notes": [
-   "現在沒有網路，這一句還沒送出去。連上之後再送一次就好。"
-  ],
-  "users": 1,
-  "log": {
-   "chat": 0,
-   "dup": 0,
-   "busy": 0,
-   "executed": 0,
-   "stopped": 0,
-   "finished": 0,
-   "drops": 0
-  },
-  "extra": null
+  "name": "offline",
+  "ok": false,
+  "error": "URLError(ConnectionRefusedError(61, 'Connection refused'))"
  }
 ]
