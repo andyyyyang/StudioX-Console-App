@@ -94,38 +94,11 @@ jobs:
           mkdir -p shots
           # 主要畫面（平常只截這些）
           scenes=(
-            "talk|-demo|5"
-            "home|-demo|13"
-            "sheet|-demo -demoSheet today|9"
-            "decisions|-demo -demoSheet today -demoScroll decisions|11"
-            "site|-demo -demoRoute site"
-            "xena|-demo -demoRoute xena"
-            "line|-demo -demoRoute line"
-            "tools|-demo -demoRoute line -demoTools YES|10"
-            "thread|-demo -demoRoute thread"
-            "order|-demo -demoRoute order -demoScroll amounts"
-            "member|-demo -demoRoute member"
             "inbox|-demo -demoTab inbox"
             "mailbox|-demo -demoRoute mailbox"
-            "mailthread|-demo -demoRoute mailthread"
-            "mailattach|-demo -demoRoute mailthread -demoAttach YES|9"
-            "attachment|-demo -demoRoute mailthread -demoOpenAttachment YES|10"
-            "order-progress|-demo -demoRoute shipped"
-            "linepush|-demo -demoRoute linepush"
-            "promotion|-demo -demoRoute linepush -demoScroll compose|10"
-            "campaign|-demo -demoRoute campaign"
-            "pending|-demo -demoRoute pending"
-            "report|-demo -demoRoute report|10"
-            "report-regions|-demo -demoRoute report -demoScroll regions|12"
-            "report-queue|-demo -demoRoute report -demoScroll queue|12"
-            "traffic-names|-demo -demoRoute traffic -demoScroll names|10"
-            "console|-demo -demoRoute console"
-            "console-site|-demo -demoRoute console-site"
-            "console-services|-demo -demoRoute console-services"
-            "console-billing|-demo -demoRoute console-billing"
-            "console-team|-demo -demoRoute console-team"
-            "voice|-demo -demoVoice YES|12"
-            "account|-demo -demoTab account"
+            "mail|-demo -demoRoute mail"
+            "mailreply|-demo -demoRoute mail -demoReply reply_all|10"
+            "mailphish|-demo -demoRoute mail -demoMail m:5"
           )
           if [ "$FULL" = "yes" ] || [ "$IPADSHOTS" = "yes" ]; then
             scenes+=(
@@ -193,7 +166,7 @@ jobs:
             [ "$ONLY" = "ipad" ] || shoot "$IPHONE_MAX" iphone69 dark
             shoot "$IPAD" ipad13 dark
           else
-            shoot "$IPHONE" iphone dark
+            shoot "$IPHONE" iphone light
           fi
           if [ "$FULL" = "yes" ]; then
             shoot "$IPHONE" iphone light
