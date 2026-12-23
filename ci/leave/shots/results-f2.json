@@ -1,0 +1,159 @@
+[
+ {
+  "name": "切出去 48 秒，回來還在答",
+  "ok": false,
+  "said": "",
+  "notes": [],
+  "users": 0,
+  "log": {
+   "chat": 1,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 1,
+   "drops": 1
+  },
+  "extra": {
+   "被 iOS 暫停了幾秒": 16.2
+  },
+  "state": {
+   "items": [],
+   "busy": null,
+   "voice": "?",
+   "lines": [],
+   "pid": 0,
+   "at": 0,
+   "reply": ""
+  },
+  "hits": [
+   "POST /api/copilot/chat",
+   "POST /ctl",
+   "POST /ctl",
+   "POST /ctl"
+  ]
+ },
+ {
+  "name": "切出去 5 秒",
+  "ok": false,
+  "said": "",
+  "notes": [],
+  "users": 0,
+  "log": {
+   "chat": 0,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 0,
+   "drops": 0
+  },
+  "extra": null,
+  "state": {
+   "items": [],
+   "busy": null,
+   "voice": "?",
+   "lines": [],
+   "pid": 0,
+   "at": 0,
+   "reply": ""
+  },
+  "hits": [
+   "POST /ctl",
+   "POST /ctl"
+  ]
+ },
+ {
+  "name": "切出去時網路斷掉",
+  "ok": false,
+  "said": "",
+  "notes": [],
+  "users": 0,
+  "log": {
+   "chat": 0,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 0,
+   "drops": 1
+  },
+  "extra": null,
+  "state": {
+   "items": [],
+   "busy": null,
+   "voice": "?",
+   "lines": [],
+   "pid": 0,
+   "at": 0,
+   "reply": ""
+  },
+  "hits": [
+   "POST /ctl",
+   "POST /ctl",
+   "POST /ctl"
+  ]
+ },
+ {
+  "name": "按停止真的停，馬上再問也可以",
+  "ok": false,
+  "said": "",
+  "notes": [],
+  "users": 0,
+  "log": {
+   "chat": 0,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 0,
+   "drops": 0
+  },
+  "extra": null,
+  "state": {
+   "items": [],
+   "busy": null,
+   "voice": "?",
+   "lines": [],
+   "pid": 0,
+   "at": 0,
+   "reply": ""
+  },
+  "hits": [
+   "POST /ctl",
+   "POST /ctl",
+   "POST /ctl"
+  ]
+ },
+ {
+  "name": "雲端還是舊版時斷線：說清楚，不亂跳",
+  "ok": false,
+  "said": "",
+  "notes": [],
+  "users": 0,
+  "log": {
+   "chat": 0,
+   "dup": 0,
+   "busy": 0,
+   "executed": 0,
+   "stopped": 0,
+   "finished": 0,
+   "drops": 1
+  },
+  "extra": null,
+  "state": {
+   "items": [],
+   "busy": null,
+   "voice": "?",
+   "lines": [],
+   "pid": 0,
+   "at": 0,
+   "reply": ""
+  },
+  "hits": [
+   "POST /ctl",
+   "POST /ctl",
+   "POST /ctl"
+  ]
+ }
+]
