@@ -81,7 +81,7 @@ final class HomeThemeUITests: XCTestCase {
         d.tap()
         Thread.sleep(forTimeInterval: 0.5)
         // 點月曆外面收起來
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
         Thread.sleep(forTimeInterval: 0.8)
     }
 
@@ -221,7 +221,9 @@ final class HomeThemeUITests: XCTestCase {
         XCTAssertFalse(button("直接掛上").exists)
         // 沒有首頁主題的網站：看不到這一列
         launch("two")
-        tap(text("木白設計"))
+        let other = row("木白設計").exists ? row("木白設計") : text("木白設計")
+        find(other)
+        tap(other)
         see("管理")
         for _ in 0..<6 { app.swipeUp() }
         XCTAssertFalse(any("首頁主題").exists)

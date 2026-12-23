@@ -39,7 +39,8 @@ jobs:
           cp ci/uitest/fixtures/* /tmp/home-theme-fixtures/
           echo '<meta name=viewport content="width=device-width"><body style="margin:0;font:20px -apple-system"><img src="cny.jpg" style="width:100%"><p style="padding:20px">測試用的預覽頁' > web/index.html
           cp ci/uitest/fixtures/cny.jpg web/
-          (cd web && python3 -m http.server 8099 >/dev/null 2>&1 &)
+          (cd web && python3 -m http.server 8099 --bind 127.0.0.1 >/dev/null 2>&1 &)
+          for i in $(seq 1 20); do curl -sf -m 5 http://127.0.0.1:8099/ >/dev/null && break; sleep 2; done
           xcodebuild build-for-testing -project ci/uitest/HomeThemeUITests.xcodeproj -scheme HomeThemeUITests -destination "id=$DEV" -derivedDataPath uibuild 2>&1 | tail -30
           fail=0
           run() {

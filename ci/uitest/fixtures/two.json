@@ -11,7 +11,7 @@
   "id": "off",
   "name": "原本的街景",
   "image": "file:///tmp/home-theme-fixtures/plain.jpg",
-  "previewUrl": "http://localhost:8099/?skin=off"
+  "previewUrl": "http://127.0.0.1:8099/?skin=off"
  },
  "themes": [
   {
@@ -20,7 +20,7 @@
    "from": "2026-12-24",
    "to": "2026-12-31",
    "image": "file:///tmp/home-theme-fixtures/xmas.jpg",
-   "previewUrl": "http://localhost:8099/?skin=xmas",
+   "previewUrl": "http://127.0.0.1:8099/?skin=xmas",
    "nextYear": null
   },
   {
@@ -29,7 +29,7 @@
    "from": "2027-01-20",
    "to": "2027-02-08",
    "image": "file:///tmp/home-theme-fixtures/cny.jpg",
-   "previewUrl": "http://localhost:8099/?skin=cny",
+   "previewUrl": "http://127.0.0.1:8099/?skin=cny",
    "nextYear": null
   }
  ]
