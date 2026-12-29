@@ -28,6 +28,7 @@ struct CompactSiteHeader: View {
 struct SiteLinksMenu: View {
     let site: SiteSummary
     @Environment(\.openURL) private var openURL
+    @State private var inviting = false
 
     var body: some View {
         Menu {
@@ -37,14 +38,16 @@ struct SiteLinksMenu: View {
             if let url = site.adminURL {
                 Button("開啟網頁版後台", systemImage: "arrow.up.right.square") { openURL(url) }
             }
-            if let url = site.inviteURL {
-                Button("發邀請碼給同事", systemImage: "person.badge.plus") { openURL(url) }
+            if site.inviteURL != nil {
+                Button("發邀請碼給同事", systemImage: "person.badge.plus") { inviting = true }
             }
         } label: {
             HeroIcon("ellipsis-horizontal", size: 20)
                 .foregroundStyle(Theme.ink)
         }
-        .accessibilityLabel("看網站、開啟後台")
+        .accessibilityLabel("看網站、開啟後台、發邀請碼")
+        .sheet(isPresented: $inviting) { InviteCodeSheet(site: site) }
+        .onAppear { if DemoServer.screenshots, UserDefaults.standard.string(forKey: "demoInvite") != nil { inviting = true } }
     }
 }
 

@@ -15,6 +15,7 @@ import Foundation
 ///   -demoTools YES   對話頁打開輸入列的「＋」選單（配 -demoRoute line）
 ///   -demoOpenAttachment YES   信裡的 PDF 附件一出現就點開（配 -demoRoute mailthread）
 ///   -demoAttach YES   回信的輸入列先附上一份掃描的 PDF、打好一段字（配 -demoRoute mailthread）
+///   -demoInvite form|made|share   發邀請碼的畫面、產生好了、分享選單（配 -demoRoute site）
 ///   -demoWaybill missing|garbled   託運單拿不到／檔案壞掉的樣子（配 -demoRoute shipped）
 nonisolated enum DemoServer {
     /// 現在是示範模式（歡迎頁按了「先看看示範」，登出就結束）
@@ -64,6 +65,7 @@ nonisolated enum DemoServer {
         case "/api/app/decisions": body = request.httpMethod == "POST" ? ["ok": true] : parse(decisions)
         case "/api/app/reply-draft": body = ["text": .string(replyDraft(request.httpBody))]
         case "/api/app/reply-suggest": body = parse(replySuggestion)
+        case "/api/app/invite-codes": body = parse(inviteCodes(request))
         case "/api/app/signature": body = ["name": "示範帳號", "title": "店長", "phone": ""]
         case let path where path.hasPrefix("/api/admin/") || path == "/api/copilot/settings":
             let reply = admin(path: path, method: request.httpMethod ?? "GET", body: request.httpBody)
@@ -508,14 +510,29 @@ nonisolated enum DemoServer {
     private static var me: String { """
     {"user":{"id":"demo","name":"Andy","email":"demo@studiox.tw","staff":true,"consoleLevel":"owner","consoleLevelLabel":"負責人","consoleCaps":["console.read","console.manage","platform.read","platform.manage","users.level","audit.read","mcp.manage"]},
      "sites":[
-      {"site":"chenmai.studiox.tw","name":"晨麥手作","org":"晨麥手作","url":"https://chenmai.studiox.tw","adminUrl":"https://chenmai.studiox.tw/login?sso=studiox","level":"owner","levelLabel":"負責人","icon":null,"tools":\(shopTools),
+      {"site":"chenmai.studiox.tw","name":"晨麥手作","org":"晨麥手作","url":"https://chenmai.studiox.tw","adminUrl":"https://chenmai.studiox.tw/login?sso=studiox","inviteUrl":"https://console.studiox.tw/codes","level":"owner","levelLabel":"負責人","icon":null,"tools":\(shopTools),
        "stats":{"live":12,"visitors":1843,"pageviews":6120,"change":0.18,"trend":[\(trend([210, 245, 232, 268, 301, 287, 300]))]}},
       {"site":"studiox.tw","name":"StudioX.tw","org":"StudioX","url":"https://studiox.tw","adminUrl":"https://studiox.tw/login?sso=studiox","level":"owner","levelLabel":"負責人","icon":null,"tools":\(studioTools),
        "stats":{"live":3,"visitors":412,"pageviews":1380,"change":-0.04,"trend":[\(trend([62, 55, 71, 58, 60, 49, 57]))]}},
-      {"site":"mubai.studiox.tw","name":"木白設計","org":"木白設計","url":"https://mubai.studiox.tw","adminUrl":"https://mubai.studiox.tw/login?sso=studiox","level":"owner","levelLabel":"負責人","icon":null,"tools":\(basicTools),
+      {"site":"mubai.studiox.tw","name":"木白設計","org":"木白設計","url":"https://mubai.studiox.tw","adminUrl":"https://mubai.studiox.tw/login?sso=studiox","inviteUrl":"https://console.studiox.tw/codes","level":"owner","levelLabel":"負責人","icon":null,"tools":\(basicTools),
        "stats":{"live":1,"visitors":96,"pageviews":240,"change":0.07,"trend":[\(trend([11, 14, 12, 15, 13, 16, 15]))]}}
      ]}
     """ }
+
+    // MARK: 邀請碼（示範的碼，console 不認得）
+
+    private static func inviteCodes(_ request: URLRequest) -> String {
+        let expires = ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(7 * 86_400))
+        let old = #"{"id":"demo-1","code":"ABCD-2345","url":"https://console.studiox.tw/join?code=ABCD-2345","level":"staff","uses":1,"maxUses":3,"expiresAt":"\#(expires)"}"#
+        let body = request.httpBody.map { parse(String(decoding: $0, as: UTF8.self)) } ?? .null
+        switch request.httpMethod {
+        case "POST":
+            let new = #"{"id":"demo-2","code":"WXYZ-6789","url":"https://console.studiox.tw/join?code=WXYZ-6789","level":"\#(body["level"]?.string ?? "staff")","uses":0,"maxUses":\#(body["maxUses"]?.int ?? 1),"expiresAt":"\#(expires)"}"#
+            return #"{"id":"demo-2","codes":[\#(new),\#(old)]}"#
+        case "DELETE": return #"{"codes":[]}"#
+        default: return #"{"codes":[\#(old)]}"#
+        }
+    }
 
     // MARK: 營運、訂單
 

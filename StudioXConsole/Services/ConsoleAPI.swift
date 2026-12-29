@@ -537,6 +537,31 @@ final class ConsoleAPI {
         return draft
     }
 
+    // MARK: 邀請碼（/api/app/invite-codes，只有網站的負責人）
+
+    func inviteCodes(site: String) async throws -> [InviteCode] {
+        let (data, http) = try await send { try appRequest("api/app/invite-codes", query: [URLQueryItem(name: "site", value: site)]) }
+        return try inviteReply(data, http, fallback: "讀不到邀請碼").codes
+    }
+
+    func makeInviteCode(site: String, level: String, people: Int, days: Int) async throws -> (id: String?, codes: [InviteCode]) {
+        let payload: JSONValue = ["site": .string(site), "level": .string(level), "maxUses": .number(Double(people)), "days": .number(Double(days))]
+        let (data, http) = try await send { try appRequest("api/app/invite-codes", method: "POST", body: payload) }
+        return try inviteReply(data, http, fallback: "沒有產生")
+    }
+
+    func stopInviteCode(site: String, id: String) async throws -> [InviteCode] {
+        let payload: JSONValue = ["site": .string(site), "id": .string(id)]
+        let (data, http) = try await send { try appRequest("api/app/invite-codes", method: "DELETE", body: payload) }
+        return try inviteReply(data, http, fallback: "沒有停用").codes
+    }
+
+    private func inviteReply(_ data: Data, _ http: HTTPURLResponse, fallback: String) throws -> (id: String?, codes: [InviteCode]) {
+        if http.statusCode == 404 { throw APIError.tool("console 還沒更新到有這個功能") }
+        let body = try appReply(data, http, fallback: fallback)
+        return (body["id"]?.string, (body["codes"]?.array ?? []).compactMap(InviteCode.init))
+    }
+
     // MARK: 寄信的簽名（/api/app/signature）
 
     /// 自己的簽名：名字（帳號的）、職稱、直撥電話。存在 StudioX 帳號，每個網站寄信都帶這一份

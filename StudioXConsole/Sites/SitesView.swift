@@ -249,6 +249,7 @@ private struct SiteSectionSidebar: View {
 struct SiteHeader: View {
     let site: SiteSummary
     @Environment(\.openURL) private var openURL
+    @State private var inviting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -271,6 +272,11 @@ struct SiteHeader: View {
                 if let url = site.url {
                     Button { openURL(url) } label: { Text("看網站 ↗︎") }
                         .buttonStyle(.brand(.ghost))
+                }
+                if site.inviteURL != nil {
+                    Button("發邀請碼") { inviting = true }
+                        .buttonStyle(.brand(.ghost))
+                        .sheet(isPresented: $inviting) { InviteCodeSheet(site: site) }
                 }
             }
         }
