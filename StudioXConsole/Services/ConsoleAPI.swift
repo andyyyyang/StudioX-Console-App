@@ -244,7 +244,9 @@ final class ConsoleAPI {
             "params": ["name": .string(name), "arguments": .object(args)],
         ]
         let payload = try JSONEncoder().encode(body)
-        let (data, http) = try await send(retryable: Self.readTools.contains(name)) {
+        // 拿已經產好的託運單（download）也只是查資料
+        let reads = Self.readTools.contains(name) || (name == "tcat_waybill" && arguments["download"]?.bool == true)
+        let (data, http) = try await send(retryable: reads) {
             var r = URLRequest(url: URL(string: ConsoleConfig.mcpURL)!)
             r.httpMethod = "POST"
             r.timeoutInterval = 45

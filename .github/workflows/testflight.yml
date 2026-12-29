@@ -300,6 +300,7 @@ jobs:
             --wait 40
       # App Store：審核通過、在等發布的版本直接發布；審核中的改成通過就自動發布（ci/appstore.py release）
       - name: App Store 審核通過就發布
-        if: always() && steps.finish.outcome == 'success'
+        # 提交訊息有 [no appstore]：這次只出 TestFlight，不動 App Store
+        if: always() && steps.finish.outcome == 'success' && !contains(github.event.head_commit.message, '[no appstore]')
         continue-on-error: true
         run: python3 ci/appstore.py release
