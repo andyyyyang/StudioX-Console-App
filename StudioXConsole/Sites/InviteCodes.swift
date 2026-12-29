@@ -44,13 +44,15 @@ struct InviteCodeSheet: View {
     @State private var busy = false
     @State private var error: String?
 
-    /// 不能給負責人（console 也擋）
-    private static let levels = ["staff", "fulfillment", "manager"]
+    /// 不能給負責人（console 也擋）；門市人員要網站後台有這個職能，由 console 說
+    nonisolated static let everySite = ["staff", "fulfillment", "manager"]
+    @State private var levels = InviteCodeSheet.everySite
 
     private var hint: String {
         switch level {
         case "manager": "改網站內容、管訂單、退款、庫存、折價券和行銷"
         case "fulfillment": "處理訂單：出貨、退款、回客服、發補償折價券"
+        case "store": "叫號、看叫號和領券的報表，看不到網路訂單和客人資料"
         default: "看訂單和客戶、填貨運單號、回客服，不能退款"
         }
     }
@@ -94,7 +96,7 @@ struct InviteCodeSheet: View {
                 .textRole(.small)
                 .foregroundStyle(Theme.ink2)
         }
-        AdminPicker(label: "職能", selection: $level, options: Self.levels.map { ($0, ConsoleLevel.label($0)) }, hint: hint)
+        AdminPicker(label: "職能", selection: $level, options: levels.map { ($0, ConsoleLevel.label($0)) }, hint: hint)
         HStack(alignment: .top, spacing: 14) {
             AdminPicker(label: "幾個人用", selection: $people, options: [1, 2, 3, 5, 10, 20].map { ($0, "\($0) 個人") })
             AdminPicker(label: "幾天有效", selection: $days, options: [1, 7, 14, 30].map { ($0, "\($0) 天") })
@@ -172,7 +174,9 @@ struct InviteCodeSheet: View {
 
     private func load() async {
         do {
-            codes = try await model.api.inviteCodes(site: site.id)
+            let r = try await model.api.inviteCodes(site: site.id)
+            codes = r.codes
+            levels = r.levels
         } catch {
             self.error = error.localizedDescription
         }

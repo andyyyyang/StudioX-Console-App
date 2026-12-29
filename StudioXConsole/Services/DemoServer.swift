@@ -544,7 +544,9 @@ nonisolated enum DemoServer {
             let new = #"{"id":"demo-2","code":"WXYZ-6789","url":"https://console.studiox.tw/join?code=WXYZ-6789","level":"\#(body["level"]?.string ?? "staff")","uses":0,"maxUses":\#(body["maxUses"]?.int ?? 1),"expiresAt":"\#(expires)"}"#
             return #"{"id":"demo-2","codes":[\#(new),\#(old)]}"#
         case "DELETE": return #"{"codes":[]}"#
-        default: return #"{"codes":[\#(old)]}"#
+        default:
+            let store = request.url?.query()?.contains("chenmai") == true ? #""store","# : ""
+            return #"{"codes":[\#(old)],"levels":[\#(store)"staff","fulfillment","manager"]}"#
         }
     }
 

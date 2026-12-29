@@ -304,11 +304,11 @@ struct ConsoleSiteView: View {
         .pageTitle(load.value?.name ?? "網站")
         .task { if load.value == nil { await refresh() } }
         .sheet(isPresented: $addingMember) {
-            AddMemberSheet(siteID: siteID, isOwner: isOwner, firstMember: load.value?.members.isEmpty == true,
+            AddMemberSheet(siteID: siteID, isOwner: isOwner, store: load.value?.store == true, firstMember: load.value?.members.isEmpty == true,
                            onDone: { await refresh() }, onInvited: { invite = $0 })
         }
         .sheet(isPresented: $inviting) {
-            InviteSheet(siteID: siteID, isOwner: isOwner) { result in
+            InviteSheet(siteID: siteID, isOwner: isOwner, store: load.value?.store == true) { result in
                 invite = result
                 Task { await refresh() }
             }
@@ -512,7 +512,7 @@ struct ConsoleSiteView: View {
             if canManage {
                 Menu {
                     Picker("職能", selection: Binding(get: { m.level }, set: { level in Task { await setLevel(m, level) } })) {
-                        ForEach(ConsoleLevel.all, id: \.self) { l in
+                        ForEach(ConsoleLevel.site(store: load.value?.store == true || m.level == "store"), id: \.self) { l in
                             Text(ConsoleLevel.label(l)).tag(l)
                                 .disabled(l == "owner" && !isOwner)
                         }
@@ -592,6 +592,7 @@ struct ConsoleSiteView: View {
 private struct AddMemberSheet: View {
     let siteID: String
     let isOwner: Bool
+    let store: Bool
     /// 網站還沒有任何成員：第一位預設負責人（只有 StudioX 的負責人能指派）
     var firstMember = false
     var onDone: () async -> Void
@@ -626,7 +627,7 @@ private struct AddMemberSheet: View {
             return ok
         } content: {
             AdminTextField(label: "Email", text: $email, placeholder: "name@example.com", required: true, keyboard: .emailAddress)
-            LevelPicker(level: $level, isOwner: isOwner)
+            LevelPicker(level: $level, isOwner: isOwner, store: store)
         }
         .presentationDetents([.medium, .large])
         .onAppear { if firstMember && isOwner { level = "owner" } }
@@ -637,10 +638,12 @@ private struct AddMemberSheet: View {
 private struct LevelPicker: View {
     @Binding var level: String
     let isOwner: Bool
+    /// 這個網站可以選門市人員
+    let store: Bool
 
     var body: some View {
         AdminPicker(label: "職能", selection: $level,
-                    options: ConsoleLevel.all.filter { $0 != "owner" || isOwner }.map { ($0, ConsoleLevel.label($0)) },
+                    options: ConsoleLevel.site(store: store).filter { $0 != "owner" || isOwner }.map { ($0, ConsoleLevel.label($0)) },
                     hint: ConsoleLevel.hint(level))
     }
 }
@@ -657,6 +660,7 @@ struct InviteResult: Identifiable, Hashable {
 private struct InviteSheet: View {
     let siteID: String
     let isOwner: Bool
+    let store: Bool
     var onCreated: (InviteResult) -> Void
     @Environment(AppModel.self) private var model
     @State private var email = ""
@@ -680,7 +684,7 @@ private struct InviteSheet: View {
             if ok, let result { onCreated(result) }
             return ok
         } content: {
-            LevelPicker(level: $level, isOwner: isOwner)
+            LevelPicker(level: $level, isOwner: isOwner, store: store)
             AdminTextField(label: "對方的 Email（選填）", text: $email, placeholder: "填了只有這個人能用", keyboard: .emailAddress)
             if !email.trimmingCharacters(in: .whitespaces).isEmpty {
                 AdminToggle(label: "直接寄邀請信給他", isOn: $send, hint: "不寄的話，產生後自己把連結傳給他")

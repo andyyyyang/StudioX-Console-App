@@ -117,6 +117,39 @@ final class TapTests: XCTestCase {
         report("負責人|營運報表每一段|完成")
     }
 
+    /// 負責人發邀請碼：⋯ → 選門市人員 → 產生 → 傳給對方；門市人員看不到這個選項
+    func testInviteStore() {
+        launch("-demoRoute", "site")
+        let more = app.buttons["看網站、開啟後台、發邀請碼"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 20), "網站頁沒有 ⋯")
+        more.tap()
+        let item = app.buttons["發邀請碼給同事"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "⋯ 裡沒有發邀請碼")
+        item.tap()
+        let role = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "員工")).firstMatch
+        XCTAssertTrue(role.waitForExistence(timeout: 10), "沒有職能的選單")
+        XCTAssertTrue(any("label CONTAINS %@", "ABCD-2345").waitForExistence(timeout: 10), "還能用的邀請碼沒有出現")
+        role.tap()
+        let store = app.buttons["門市人員"].firstMatch
+        XCTAssertTrue(store.waitForExistence(timeout: 8), "選不到門市人員")
+        store.tap()
+        XCTAssertTrue(any("label CONTAINS %@", "看不到網路訂單和客人資料").waitForExistence(timeout: 5), "門市人員沒有說明")
+        shot("invite-store")
+        app.buttons["產生邀請碼"].tap()
+        XCTAssertTrue(any("label CONTAINS %@", "的門市人員").waitForExistence(timeout: 10), "產生的碼不是門市人員")
+        shot("invite-made")
+        app.buttons["傳給對方"].tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15), "分享沒有打開")
+
+        launch("-demoStore", "YES", "-demoRoute", "site")
+        let mine = app.buttons["看網站、開啟後台、發邀請碼"].firstMatch
+        XCTAssertTrue(mine.waitForExistence(timeout: 20))
+        mine.tap()
+        XCTAssertTrue(app.buttons["看網站"].firstMatch.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["發邀請碼給同事"].exists, "門市人員不該能發邀請碼")
+        report("負責人|發門市人員的邀請碼|完成")
+    }
+
     /// 從收件匣按信箱的圖示進去，再點信
     func testFromInbox() {
         launch("-demoTab", "inbox")

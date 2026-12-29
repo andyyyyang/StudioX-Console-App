@@ -539,15 +539,18 @@ final class ConsoleAPI {
 
     // MARK: 邀請碼（/api/app/invite-codes，只有網站的負責人）
 
-    func inviteCodes(site: String) async throws -> [InviteCode] {
+    /// levels＝這個網站可以選的職能；console 沒回就是每個網站都有的那三種
+    func inviteCodes(site: String) async throws -> (codes: [InviteCode], levels: [String]) {
         let (data, http) = try await send { try appRequest("api/app/invite-codes", query: [URLQueryItem(name: "site", value: site)]) }
-        return try inviteReply(data, http, fallback: "讀不到邀請碼").codes
+        let r = try inviteReply(data, http, fallback: "讀不到邀請碼")
+        return (r.codes, r.levels.isEmpty ? InviteCodeSheet.everySite : r.levels)
     }
 
     func makeInviteCode(site: String, level: String, people: Int, days: Int) async throws -> (id: String?, codes: [InviteCode]) {
         let payload: JSONValue = ["site": .string(site), "level": .string(level), "maxUses": .number(Double(people)), "days": .number(Double(days))]
         let (data, http) = try await send { try appRequest("api/app/invite-codes", method: "POST", body: payload) }
-        return try inviteReply(data, http, fallback: "沒有產生")
+        let r = try inviteReply(data, http, fallback: "沒有產生")
+        return (r.id, r.codes)
     }
 
     func stopInviteCode(site: String, id: String) async throws -> [InviteCode] {
@@ -556,10 +559,10 @@ final class ConsoleAPI {
         return try inviteReply(data, http, fallback: "沒有停用").codes
     }
 
-    private func inviteReply(_ data: Data, _ http: HTTPURLResponse, fallback: String) throws -> (id: String?, codes: [InviteCode]) {
+    private func inviteReply(_ data: Data, _ http: HTTPURLResponse, fallback: String) throws -> (id: String?, codes: [InviteCode], levels: [String]) {
         if http.statusCode == 404 { throw APIError.tool("console 還沒更新到有這個功能") }
         let body = try appReply(data, http, fallback: fallback)
-        return (body["id"]?.string, (body["codes"]?.array ?? []).compactMap(InviteCode.init))
+        return (body["id"]?.string, (body["codes"]?.array ?? []).compactMap(InviteCode.init), (body["levels"]?.array ?? []).compactMap { $0.string })
     }
 
     // MARK: 寄信的簽名（/api/app/signature）

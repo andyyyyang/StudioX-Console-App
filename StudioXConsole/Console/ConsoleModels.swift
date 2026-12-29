@@ -4,7 +4,11 @@ import Foundation
 // 欄位照 lib/console/core.ts、lib/platform/*.ts。金額：*Micros 是 NT$ × 1,000,000，*Ntd 是元。
 
 enum ConsoleLevel {
+    /// StudioX 自己人和每個網站都有的職能
     static let all = ["owner", "manager", "fulfillment", "staff"]
+
+    /// 一個網站的成員可以選的：門市人員只有網站後台認得的才有（console 也擋）
+    static func site(store: Bool) -> [String] { store ? all + ["store"] : all }
 
     static func label(_ level: String) -> String {
         switch level {
@@ -12,6 +16,7 @@ enum ConsoleLevel {
         case "manager": "管理者"
         case "fulfillment": "訂單處理人員"
         case "staff": "員工"
+        case "store": "門市人員"
         default: level
         }
     }
@@ -22,6 +27,7 @@ enum ConsoleLevel {
         case "manager": "日常管理：內容、訂單、客服、行銷"
         case "fulfillment": "只處理訂單與出貨"
         case "staff": "看資料、回覆客服"
+        case "store": "叫號、看叫號和領券的報表，看不到網路訂單"
         default: ""
         }
     }
@@ -133,6 +139,8 @@ struct ConsoleSiteDetail {
     var invites: [Invite]
     /// 上線進度（建立網站 → 登入設定 → 負責人 → 方案 → 服務 → LINE）；console 舊版沒有就是空的
     var launch: [LaunchStep]
+    /// 可以指派門市人員（網站後台有這個職能）；console 舊版沒有就是不行
+    var store: Bool
 
     /// 上線進度裡必要的步驟都完成了（LINE 這種選用的不算）
     var launched: Bool { launch.allSatisfy { $0.optional || $0.state == "done" } }
@@ -165,6 +173,7 @@ struct ConsoleSiteDetail {
                    expiresAt: $0["expiresAt"]?.date, createdAt: $0["createdAt"]?.date)
         }
         launch = (j["launch"]?.array ?? []).map(LaunchStep.init)
+        store = j["store"]?.bool ?? false
     }
 }
 
