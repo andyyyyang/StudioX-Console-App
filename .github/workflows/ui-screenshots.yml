@@ -32,18 +32,14 @@ jobs:
     concurrency:
       group: ui-screenshots-${{ github.ref }}
       cancel-in-progress: true
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
 
-      - name: 選 Xcode（有 27 用 27，沒有就用最新的）
+      - name: 選 Xcode（27 以上的正式版）
         run: |
-          best=""; bestv="0"
-          for app in /Applications/Xcode*.app; do
-            v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist" 2>/dev/null) || continue
-            if [ "$v" != "$bestv" ] && [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
-          done
+          best=$(sh ci/pick_xcode.sh)
           sudo xcode-select -s "$best/Contents/Developer"
           xcodebuild -version
           echo "SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)" >> "$GITHUB_ENV"
@@ -76,8 +72,8 @@ jobs:
                       if x["name"] == p: return x["udid"]
               for x in devs:
                   if x["name"].startswith(kind): return x["udid"]
-          print("IPHONE=" + pick(["iPhone 17 Pro", "iPhone 16 Pro", "iPhone 17"], "iPhone"))
-          print("IPHONE_MAX=" + pick(["iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone Air"], "iPhone"))
+          print("IPHONE=" + pick(["iPhone 18 Pro", "iPhone 17 Pro", "iPhone 16 Pro", "iPhone 17"], "iPhone"))
+          print("IPHONE_MAX=" + pick(["iPhone 18 Pro Max", "iPhone 17 Pro Max", "iPhone 16 Pro Max", "iPhone Air"], "iPhone"))
           print("IPAD=" + pick(["iPad Pro 13-inch (M5)", "iPad Pro 13-inch (M4)", "iPad Air 13-inch (M3)"], "iPad"))
           PY
 

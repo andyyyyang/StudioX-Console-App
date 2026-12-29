@@ -850,7 +850,7 @@ enum ChatEntry: Identifiable {
 }
 
 /// 泡泡的形狀（iMessage）：圓角 18；組的最後一個在說話的人那一側下角有小尾巴（尾巴佔 4 點寬，沒有尾巴的也留著，泡泡才對齊）
-struct ChatBubbleShape: Shape {
+nonisolated struct ChatBubbleShape: Shape {
     var mine: Bool
     var tail: Bool
 
