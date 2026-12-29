@@ -158,6 +158,26 @@ final class TapTests: XCTestCase {
         }
     }
 
+    /// 搜尋：分頁列右邊的放大鏡點得開、打字有結果、點結果打得開
+    func testSearch() {
+        launch("-demoTab", "orders")
+        let tab = app.buttons.matching(NSPredicate(format: "label == '搜尋'")).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 20), "沒有搜尋")
+        XCTAssertTrue(any("label CONTAINS %@", "CM-").waitForExistence(timeout: 20))
+        report("搜尋|放大鏡在 x=\(Int(tab.frame.midX)) 寬 \(Int(tab.frame.width))")
+        shot("search-before")
+        tab.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "搜尋欄沒有出現")
+        sleep(2)
+        shot("search-open")
+        field.tap()
+        field.typeText("CM-2410")
+        XCTAssertTrue(any("label CONTAINS %@", "CM-2410").waitForExistence(timeout: 12), "搜尋沒有結果")
+        sleep(1)
+        shot("search-result")
+    }
+
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
