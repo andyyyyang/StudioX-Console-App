@@ -89,6 +89,10 @@ struct SiteSummary: Identifiable {
     var hasXenaDesk: Bool { tools.contains("reply_xena") }
     var hasTraffic: Bool { tools.contains("traffic_report") }
     var canRefund: Bool { tools.contains("refund_order") }
+    /// 有營運報表
+    var hasReport: Bool { tools.contains("ops_report") || queueOnly }
+    /// 營運報表只有「叫號與領券」這一段（門市人員：沒有訂單、流量、內容）
+    var queueOnly: Bool { tools.contains("queue_report") && !tools.contains("ops_report") }
 
     /// data:image/png;base64,…（SVG 讀不了：改顯示名稱的第一個字）
     private static func decodeDataURL(_ src: String) -> UIImage? {

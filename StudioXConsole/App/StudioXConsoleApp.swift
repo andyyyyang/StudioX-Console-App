@@ -185,16 +185,20 @@ struct MainView: View {
                     OrdersView()
                 }
             }
-            Tab("收件匣", image: "hi-inbox-stack", value: AppTab.inbox) {
-                InboxView()
+            if !model.queueOnly {
+                Tab("收件匣", image: "hi-inbox-stack", value: AppTab.inbox) {
+                    InboxView()
+                }
+                .badge(model.inboxCount)
             }
-            .badge(model.inboxCount)
             Tab("設定", image: "hi-cog-6-tooth", value: AppTab.account) {
                 AccountView()
             }
             .hidden(!regular)
-            Tab(value: AppTab.search, role: .search) {
-                SearchView()
+            if !model.queueOnly {
+                Tab(value: AppTab.search, role: .search) {
+                    SearchView()
+                }
             }
             TabSection("網站") {
                 ForEach(model.sites) { site in

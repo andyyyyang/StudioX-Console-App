@@ -26,7 +26,7 @@ struct XenaHomeView: View {
                     }
                     VStack(alignment: .leading, spacing: sizeClass == .regular ? 72 : 44) {
                         // UI 截圖不放（模擬器每次都是還沒問過）
-                        if model.push.permission == .notDetermined && !promptDismissed && !DemoServer.screenshots {
+                        if model.push.permission == .notDetermined && !promptDismissed && !model.queueOnly && !DemoServer.screenshots {
                             NotificationPrompt(dismissed: $promptDismissed)
                                 .transition(.opacity.combined(with: .move(edge: .top)))
                         }
@@ -105,6 +105,11 @@ struct XenaHomeView: View {
         for site in model.orderSites {
             if let r = b.ops[site.id] {
                 parts.append(r.createdTotal > 0 ? "昨天\(site.name)有 \(r.createdTotal) 筆訂單、收款 \(ntd(cents: r.revenueCents))" : "昨天\(site.name)沒有新訂單")
+            }
+        }
+        for site in model.sites where site.queueOnly {
+            if let q = b.queue[site.id] {
+                parts.append("今天\(site.name)發了 \((q["tickets"]?.int ?? 0).formatted()) 張號碼牌、\(q["gift"]?["claimed"]?.int ?? 0) 位領券")
             }
         }
         // 手機：要處理的事就列在下面，不再念一次

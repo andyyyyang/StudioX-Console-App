@@ -302,6 +302,11 @@ private struct SiteStatusCard: View {
                         DeckFigure(value: "\(report.createdTotal)", label: "昨天訂單")
                         DeckFigure(value: ntdShort(cents: report.revenueCents), label: "昨天收款")
                     }
+                    if let queue = b.queue[site.id] {
+                        DeckFigure(value: (queue["tickets"]?.int ?? 0).formatted(), label: "今天號碼牌")
+                        DeckFigure(value: (queue["calls"]?["called"]?.int ?? 0).formatted(), label: "叫到")
+                        DeckFigure(value: (queue["gift"]?["claimed"]?.int ?? 0).formatted(), label: "領券")
+                    }
                     if site.hasOrders { DeckFigure(value: "\(ship)", label: "等出貨", highlight: ship > 0) }
                     if site.hasSupport { DeckFigure(value: "\(waiting)", label: "在等回覆", highlight: waiting > 0) }
                 }

@@ -48,18 +48,19 @@ struct SiteLinksMenu: View {
     }
 }
 
-/// 一行數字：收款、訂單、訪客、在線（期間在右上角換；點數字看完整報表）
+/// 一行數字：收款、訂單、訪客、在線；門市人員是號碼牌、叫到、領券（期間在右上角換；點數字看完整報表）
 struct SiteFigures: View {
     let site: SiteSummary
     @Environment(AppModel.self) private var model
     @State private var report: TrafficReport?
     @State private var ops: OpsReport?
+    @State private var queue: JSONValue?
     @State private var error: String?
 
     private var range: ReportRange { model.reportRange(site.id) }
 
     var body: some View {
-        if site.hasTraffic || site.hasOrders {
+        if site.hasTraffic || site.hasOrders || site.queueOnly {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Menu {
@@ -77,10 +78,17 @@ struct SiteFigures: View {
                         .contentShape(.rect)
                     }
                     Spacer()
-                    if report == nil && ops == nil && error == nil { ProgressView().controlSize(.mini) }
+                    if report == nil && ops == nil && queue == nil && error == nil { ProgressView().controlSize(.mini) }
                 }
                 // 數字長短不一（NT$7.7萬、2,047）：中間平均留白，不會黏在一起
                 HStack(alignment: .top, spacing: 0) {
+                    if site.queueOnly {
+                        figure(queue.map { ($0["tickets"]?.int ?? 0).formatted() }, "號碼牌", .report(site: site.id))
+                        Spacer(minLength: 12)
+                        figure(queue.map { ($0["calls"]?["called"]?.int ?? 0).formatted() }, "叫到", .report(site: site.id))
+                        Spacer(minLength: 12)
+                        figure(queue.map { ($0["gift"]?["claimed"]?.int ?? 0).formatted() }, "領券", .report(site: site.id))
+                    }
                     if site.hasOrders {
                         figure(ops.map { ntdShort(cents: $0.revenueCents) }, "收款", .report(site: site.id))
                         Spacer(minLength: 12)
@@ -129,6 +137,7 @@ struct SiteFigures: View {
         do {
             if site.hasTraffic { report = try await model.api.traffic(site: site.id, range: range, interval: TrendInterval.standard(days: range.days)) }
             if site.hasOrders { ops = try await model.api.ops(site: site.id, range: range) }
+            if site.queueOnly { queue = try await model.api.tool("queue_report", site: site.id, range.args) }
         } catch {
             self.error = error.localizedDescription
         }
@@ -152,7 +161,7 @@ struct SiteIndex: View {
 
     private var reports: [Item] {
         var out: [Item] = []
-        if site.tools.contains("ops_report") { out.append(Item(id: "ops", icon: "presentation-chart-line", title: "營運報表", route: .report(site: site.id))) }
+        if site.hasReport { out.append(Item(id: "ops", icon: "presentation-chart-line", title: "營運報表", route: .report(site: site.id))) }
         if site.hasTraffic { out.append(Item(id: "traffic", icon: "chart-bar", title: "流量", route: .traffic(site: site.id))) }
         if site.tools.contains("search_report") { out.append(Item(id: "search", icon: "magnifying-glass", title: "Google 搜尋", route: .searchConsole(site: site.id))) }
         return out

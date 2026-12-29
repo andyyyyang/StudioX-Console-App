@@ -82,6 +82,41 @@ final class TapTests: XCTestCase {
         shot("mail")
     }
 
+    /// 門市人員：從網站點進去只有營運報表，報表只有叫號與領券；沒有訂單、收件匣，也沒有金額
+    func testStore() {
+        launch("-demoStore", "YES", "-demoTab", "sites")
+        let site = any("label CONTAINS %@", "晨麥手作")
+        XCTAssertTrue(site.waitForExistence(timeout: 20), "網站清單沒有出現")
+        for tab in ["訂單", "收件匣"] { XCTAssertFalse(app.tabBars.buttons[tab].exists, "不該有「\(tab)」分頁") }
+        site.tap()
+        let entry = any("label == %@", "營運報表")
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "網站頁沒有營運報表")
+        shot("store-site")
+        for word in ["收款", "訪客", "折價券", "會員", "商品"] { XCTAssertFalse(any("label == %@", word).exists, "網站頁不該有「\(word)」") }
+        entry.tap()
+        XCTAssertTrue(any("label BEGINSWITH %@", "叫號與領券").waitForExistence(timeout: 10), "報表沒有叫號與領券")
+        for word in ["NT$", "訂單", "下單", "營收"] { XCTAssertFalse(any("label CONTAINS %@", word).exists, "門市人員的報表不該有「\(word)」") }
+        app.buttons["30 天"].tap()
+        let more = app.buttons["看 30 天"]
+        for _ in 0..<4 where !more.isHittable { app.swipeUp() }
+        XCTAssertTrue(more.waitForExistence(timeout: 8), "選 30 天沒有換")
+        more.tap()
+        XCTAssertTrue(app.buttons["收起來"].waitForExistence(timeout: 5))
+        shot("store-report-30")
+        report("門市人員|網站 → 營運報表 → 30 天|完成")
+    }
+
+    /// 負責人：同一份報表也有叫號與領券，原本的訂單、現場排隊都還在
+    func testOwnerReport() {
+        launch("-demoRoute", "report")
+        for head in ["訂單與收款", "叫號與領券", "現場排隊 → 線上成交", "會員", "哪裡的人最常訂購"] {
+            let e = any("label BEGINSWITH %@", head)
+            for _ in 0..<12 where !(e.exists && e.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(e.exists, "負責人的報表少了「\(head)」")
+        }
+        report("負責人|營運報表每一段|完成")
+    }
+
     /// 從收件匣按信箱的圖示進去，再點信
     func testFromInbox() {
         launch("-demoTab", "inbox")
