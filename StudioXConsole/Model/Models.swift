@@ -367,6 +367,7 @@ struct OrderDetail {
     /// 7-11 取貨單號（客人到店出示）
     var cvsPaymentNo: String?
     var refundNote: String?
+    /// 黑貓託運單已經產好了（nil＝還沒有）。這個網址要登入網站後台才開得了，App 裡用 WaybillView 拿檔案
     var waybillURL: URL?
     var trackURL: URL?
     var packingSlipURL: URL?

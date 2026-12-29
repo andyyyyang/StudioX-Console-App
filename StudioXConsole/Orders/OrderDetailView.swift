@@ -21,6 +21,8 @@ struct OrderDetailView: View {
     @State private var refunding = false
     /// 黑貓宅配（經統一金流）：產託運單、叫黑貓收件
     @State private var makingWaybill = false
+    /// 已經產好的託運單（在 App 裡看、列印）
+    @State private var showingWaybill = false
     @State private var callingCat = false
     @State private var working = false
     /// 這個人在這個網站看得到會員、折價券（看不到就不放連結）
@@ -96,6 +98,9 @@ struct OrderDetailView: View {
             ShipSheet(editing: detail?.trackingNumber ?? "", propose: { tracking in
                 try await model.api.proposeOrderUpdate(site: site, id: orderID, trackingNumber: tracking ?? "")
             }, onDone: { finished($0) })
+        }
+        .sheet(isPresented: $showingWaybill) {
+            WaybillView(site: site, orderID: orderID, orderNumber: detail?.summary.number ?? "")
         }
         .sheet(isPresented: $makingWaybill) {
             TcatWaybillSheet { args in
@@ -487,16 +492,11 @@ struct OrderDetailView: View {
                         .foregroundStyle(Theme.dangerFG)
                         .padding(.bottom, 8)
                 }
-                if let waybill = d.waybillURL {
-                    // 在 App 裡打開（Quick Look：可以列印、存到檔案），不跳到瀏覽器
-                    RemoteFileButton(url: waybill, name: "黑貓託運單-\(d.summary.number).pdf", mime: "application/pdf", site: site) { opening in
-                        infoRow("託運單", opening ? "打開中…" : "打開 PDF", link: true)
-                    }
-                    .buttonStyle(.row)
-                    ShareLink(item: waybill, subject: Text("黑貓託運單 #\(d.summary.number)")) {
-                        infoRow("", "分享託運單", link: true)
-                    }
-                    .buttonStyle(.row)
+                if d.waybillURL != nil {
+                    // 在 App 裡打開，右上角可以列印、分享（WaybillView：經 App 的登入拿檔案）
+                    Button { showingWaybill = true } label: { infoRow("託運單", "打開、列印", link: true) }
+                        .buttonStyle(.row)
+                        .accessibilityLabel("打開黑貓託運單")
                 }
                 if let invoice = d.invoiceNumber { infoRow("發票號碼", invoice) }
                 if let text = d.invoiceText { infoRow("發票", text) }

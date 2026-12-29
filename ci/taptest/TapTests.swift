@@ -113,6 +113,50 @@ final class TapTests: XCTestCase {
         if t != nil { back.tap(); _ = target.waitForExistence(timeout: 8) }
     }
 
+    /// 黑貓託運單：打開看得到、可以列印、可以分享；檔案拿不到時說清楚。全程不能出現「產生託運單」或確認的卡片
+    func testWaybill() {
+        func openWaybill(_ mode: String) {
+            launch("-demoRoute", "shipped", "-demoWaybill", mode)
+            let row = app.buttons["打開黑貓託運單"]
+            XCTAssertTrue(app.staticTexts["訂單進度"].exists || app.scrollViews.firstMatch.waitForExistence(timeout: 15))
+            for _ in 0..<12 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(row.exists && row.isHittable, "\(mode)：訂單頁沒有託運單")
+            shot("waybill-\(mode)-order")
+            row.tap()
+            XCTAssertTrue(app.navigationBars["黑貓託運單"].waitForExistence(timeout: 8), "\(mode)：沒有打開")
+        }
+        func neverMakes(_ mode: String) {
+            for word in ["產生黑貓託運單", "確認（示範模式）", "確認執行"] { XCTAssertFalse(any("label CONTAINS %@", word).exists, "\(mode)：出現了「\(word)」") }
+        }
+        let print = app.buttons["列印託運單"], share = app.buttons["分享託運單"]
+
+        openWaybill("ok")
+        let ready = expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: print)
+        wait(for: [ready], timeout: 10)
+        sleep(1)
+        shot("waybill-ok-pdf")
+        report("託運單|看得到內容 \(any("label CONTAINS %@", "9050-1234-5678").exists)")
+        neverMakes("ok")
+        share.tap()
+        sleep(4)
+        shot("waybill-ok-share")
+        app.swipeDown(velocity: .fast)
+
+        openWaybill("ok")
+        wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: print)], timeout: 10)
+        print.tap()
+        sleep(5)
+        shot("waybill-ok-print")
+
+        for (mode, words) in [("missing", "過了 24 小時"), ("garbled", "沒有給託運單的檔案")] {
+            openWaybill(mode)
+            XCTAssertTrue(any("label CONTAINS %@", words).waitForExistence(timeout: 8), "\(mode)：沒有說清楚")
+            XCTAssertFalse(print.isEnabled, "\(mode)：沒有檔案卻可以列印")
+            shot("waybill-\(mode)")
+            neverMakes(mode)
+        }
+    }
+
     private func shot(_ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }

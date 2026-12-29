@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UIKit
 
-// MARK: - 打開附件（信裡的附件、黑貓託運單）
+// MARK: - 打開附件（信裡的附件）
 //
 // 點了先下載到 App 的暫存資料夾，再用 Quick Look 在 App 裡打開：PDF、Excel、Word、照片都看得到，
 // 右上角可以分享、存到「檔案」、列印。
@@ -161,34 +161,5 @@ struct AttachmentChip: View {
                 model.show("打不開「\(file.name)」：\(error.localizedDescription)", tone: .danger)
             }
         }
-    }
-}
-
-/// 一個網址的檔案（黑貓託運單）：點了在 App 裡打開
-struct RemoteFileButton<Label: View>: View {
-    let url: URL
-    let name: String
-    let mime: String
-    let site: String
-    @ViewBuilder let label: (Bool) -> Label
-
-    @Environment(AppModel.self) private var model
-    @State private var opening = false
-    @State private var preview: URL?
-
-    var body: some View {
-        Button {
-            guard !opening else { return }
-            opening = true
-            Task {
-                defer { opening = false }
-                do {
-                    preview = try await AttachmentFetch.local(name: name, url: url, ref: nil, mime: mime, site: site, api: model.api)
-                } catch {
-                    model.show("打不開「\(name)」：\(error.localizedDescription)", tone: .danger)
-                }
-            }
-        } label: { label(opening) }
-        .quickLookPreview($preview)
     }
 }

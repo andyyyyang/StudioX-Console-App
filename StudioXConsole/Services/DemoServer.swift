@@ -1,3 +1,5 @@
+import CoreGraphics
+import CoreText
 import Foundation
 
 /// 示範模式：歡迎頁按「先看看示範」（或啟動參數 `-demo`）時不連 console，所有請求在這裡用假資料回答，
@@ -13,6 +15,7 @@ import Foundation
 ///   -demoTools YES   對話頁打開輸入列的「＋」選單（配 -demoRoute line）
 ///   -demoOpenAttachment YES   信裡的 PDF 附件一出現就點開（配 -demoRoute mailthread）
 ///   -demoAttach YES   回信的輸入列先附上一份掃描的 PDF、打好一段字（配 -demoRoute mailthread）
+///   -demoWaybill missing|garbled   託運單拿不到／檔案壞掉的樣子（配 -demoRoute shipped）
 nonisolated enum DemoServer {
     /// 現在是示範模式（歡迎頁按了「先看看示範」，登出就結束）
     nonisolated(unsafe) static var enabled = screenshots
@@ -365,7 +368,9 @@ nonisolated enum DemoServer {
         let site = args["site"]?.string ?? ""
         let entity = args["entity"]?.string ?? ""
         let result: JSONValue
-        if let text = tool(name, site: site, entity: entity, args: args) {
+        if name == "tcat_waybill", args["download"]?.bool == true, screenshots, UserDefaults.standard.string(forKey: "demoWaybill") == "missing" {
+            result = ["isError": true, "content": [["type": "text", "text": "託運單檔案過了 24 小時，統一金流不再提供下載"]]]
+        } else if let text = tool(name, site: site, entity: entity, args: args) {
             result = ["content": [["type": "text", "text": .string(text)]]]
         } else {
             result = ["isError": true, "content": [["type": "text", "text": "示範模式沒有這個資料"]]]
@@ -380,6 +385,11 @@ nonisolated enum DemoServer {
         // 附件的上傳連結（只是上傳，不用確認；示範模式的上傳不會真的送出去）
         if name == "reply_xena", args["action"]?.string == "attach" {
             return #"{"uploadUrl":"https://demo.studiox.tw/u/img/demo-upload-token","expiresInMinutes":30}"#
+        }
+        // 拿已經產好的託運單（只是查資料，不用確認）
+        if name == "tcat_waybill", args["download"]?.bool == true {
+            let garbled = screenshots && UserDefaults.standard.string(forKey: "demoWaybill") == "garbled"
+            return #"{"orderNumber":"CM-24100612","mime":"application/pdf","encoding":"base64","pdf":"\#((garbled ? Data("not a pdf".utf8) : waybillPDF).base64EncodedString())"}"#
         }
         // 試算人數（不發送、不用確認）
         if args["dryRun"]?.bool == true {
@@ -445,6 +455,24 @@ nonisolated enum DemoServer {
         case ("list", _): return #"{"items":[]}"#
         default: return nil
         }
+    }
+
+    /// 假的託運單（編的客人）
+    private static var waybillPDF: Data {
+        let out = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: 595, height: 842)
+        guard let consumer = CGDataConsumer(data: out), let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return Data() }
+        ctx.beginPDFPage(nil)
+        ctx.stroke(CGRect(x: 36, y: 440, width: 523, height: 366))
+        let font = CTFontCreateWithName("PingFangTC-Regular" as CFString, 20, nil)
+        for (i, s) in ["黑貓宅急便 託運單（示範）", "單號 9050-1234-5678", "收件人 林小涵", "台南市中西區民族路二段 1 號", "0912-000-000", "60 公分・常溫"].enumerated() {
+            let line = CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, s as CFString, [kCTFontAttributeName: font] as CFDictionary))
+            ctx.textPosition = CGPoint(x: 60, y: 760 - Double(i) * 50)
+            CTLineDraw(line, ctx)
+        }
+        ctx.endPDFPage()
+        ctx.closePDF()
+        return out as Data
     }
 
     private static func text(_ json: JSONValue) -> String? {
@@ -536,7 +564,7 @@ nonisolated enum DemoServer {
     """ : #""logistics":{"carrier":"tcat","trackingNumber":null,"carrierTrackUrl":null,"events":[]},"#
         return """
     {\(logistics)
-     "order":{"id":"\(id)","orderNumber":"CM-24100612","status":"\(shipped ? "shipped" : "paid")","updatedAt":"\(ago(hours: shipped ? 22 : 2))",\(shipped ? #""trackingNumber":"9050-1234-5678","# : "")"total":112000,"totalLabel":"NT$1,120","subtotal":118000,"shippingFee":10000,"discountAmount":16000,"userId":"u1","couponId":"cp1",
+     "order":{"id":"\(id)","orderNumber":"CM-24100612","status":"\(shipped ? "shipped" : "paid")","updatedAt":"\(ago(hours: shipped ? 22 : 2))",\(shipped ? #""trackingNumber":"9050-1234-5678","waybillPdfUrl":"https://demo.studiox.tw/waybill","# : "")"total":112000,"totalLabel":"NT$1,120","subtotal":118000,"shippingFee":10000,"discountAmount":16000,"userId":"u1","couponId":"cp1",
       "shippingName":"林小涵","shippingPhone":"0912-000-000","email":"demo-customer@example.com","shippingMethod":"home","shippingAddress":"台南市中西區民族路二段 1 號",
       "paymentProvider":"payuni","createdAt":"\(ago(hours: shipped ? 30 : 3))","paidAt":"\(ago(hours: shipped ? 29 : 2))","note":"請下午送達，謝謝"},
      "items":[{"id":"i1","productName":"手工蛋捲禮盒","variantName":"原味・12 入","quantity":2,"unitPrice":45000},
