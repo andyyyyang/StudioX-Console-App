@@ -9,6 +9,8 @@ on:
 
 permissions:
   contents: read
+  # 看同一次執行裡哪一台 Mac 先排到
+  actions: read
 
 env:
   OLD_REF: 714823f937845340ea4bebbb7462368ad1840da8
@@ -16,14 +18,22 @@ env:
 jobs:
   tap:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[taptest')
-    # macos-26 常常排不到機器（12/23 連三次），先用 macos-15
-    runs-on: macos-15
+    # GitHub 的 Mac 有時排不到（等 15 分鐘就被取消）：兩種一起排，先排到的那台測，後到的讓開
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        side: [new, old]
+        side: ${{ fromJSON(contains(github.event.head_commit.message, '[taptest-old]') && '["new","old"]' || '["new"]') }}
+        os: [macos-26, macos-15]
     steps:
+      - name: 後到的讓開
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          sleep 6
+          first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=50" --jq \
+            '[.jobs[] | select((.name | startswith("tap (${{ matrix.side }},")) and (.runner_name // "") != "" and (.status == "in_progress" or .conclusion == "success"))] | sort_by(.started_at, .name) | .[0].name // ""')
+          [ -z "$first" ] || [ "$first" = "tap (${{ matrix.side }}, ${{ matrix.os }})" ] || { echo "::notice::$first 已經在測，這台讓開"; exit 1; }
       - uses: actions/checkout@v5
         with: {fetch-depth: 50}
       - name: 換成改之前的程式（只留假裝網路的時間）
@@ -66,7 +76,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && env.SKIP == ''
         with:
-          name: tap-${{ matrix.side }}
+          name: tap-${{ matrix.side }}-${{ matrix.os }}
           path: |
             tap.log
             build.log
