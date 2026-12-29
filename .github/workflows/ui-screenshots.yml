@@ -135,7 +135,7 @@ jobs:
             limit 180 xcrun simctl install "$dev" "$app" || true
             limit 30 xcrun simctl ui "$dev" appearance "$appearance" || true
             limit 60 xcrun simctl launch "$dev" tw.studiox.console -demo >/dev/null || true
-            sleep 200
+            sleep 210
             if [ "$APPSTORE" = "yes" ]; then
               # 剛開機的系統通知（例如「Ready for Apple Intelligence」）會蓋在畫面上方：先開著 App 等它跳完、收掉
               limit 60 xcrun simctl launch "$dev" tw.studiox.console -demo >/dev/null || true
