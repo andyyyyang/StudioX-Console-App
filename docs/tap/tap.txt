@@ -1,0 +1,43 @@
+Test Case '-[TapTests.TapTests testFromInbox]' started.
+TAP|收件匣→信箱|年節禮盒打樣和報價|x=0.5|點擊動作 3.70|換頁 3.84|標題 4.10|內文 5.14
+Test Case '-[TapTests.TapTests testFromInbox]' passed (30.138 seconds).
+Test Case '-[TapTests.TapTests testInviteStore]' started.
+TAP|負責人|發門市人員的邀請碼|完成
+Test Case '-[TapTests.TapTests testInviteStore]' passed (58.866 seconds).
+Test Case '-[TapTests.TapTests testMailbox]' started.
+TAP|收件匣|年節禮盒打樣和報價|x=0.5|點擊動作 2.89|換頁 3.05|標題 3.50|內文 4.66
+TAP|收件匣|年節禮盒打樣和報價|x=0.06|點擊動作 1.90|換頁 1.99|標題 2.13|內文 2.39
+TAP|收件匣|年節禮盒打樣和報價|x=0.94|點擊動作 1.32|換頁 1.52|標題 1.83|內文 2.66
+TAP|收件匣|想訂 20 份年節禮盒|x=0.5|點擊動作 1.32|換頁 2.35|標題 2.53|內文 2.67
+TAP|收件匣（可疑）|You have an invitation|x=0.5|點擊動作 1.53|換頁 1.70|標題 2.01|內文 2.30
+TAP|收件匣|支付工具審核結果通知|x=0.5|點擊動作 1.48|換頁 1.61|標題 1.89|內文 2.14
+TAP|星號|年節禮盒打樣和報價|x=0.5|點擊動作 1.24|換頁 1.38|標題 1.62|內文 2.25
+TAP|寄件備份|艾咪你好|x=0.5|點擊動作 1.17|換頁 1.98|標題 2.14|內文 2.31
+TAP|隔離區|營所稅補件通知書|x=0.5|點擊動作 1.73|換頁 1.91|標題 2.06|內文 2.31
+Test Case '-[TapTests.TapTests testMailbox]' passed (75.926 seconds).
+Test Case '-[TapTests.TapTests testMailboxAtOnce]' started.
+TAP|剛進信箱|想訂 20 份年節禮盒|x=0.5|點擊動作 1.61|換頁 2.15|標題 2.43|內文 2.65
+TAP|回來馬上點|年節禮盒打樣和報價|x=0.5|點擊動作 1.86|換頁 2.03|標題 2.21|內文 3.05
+Test Case '-[TapTests.TapTests testMailboxAtOnce]' passed (24.918 seconds).
+Test Case '-[TapTests.TapTests testOtherLists]' started.
+TAP|收件匣|陳柏宇|換頁 2.76
+TAP|收件匣|Sarah|換頁 1.55
+TAP|收件匣|小雯|換頁 2.92
+TAP|訂單|第一筆|換頁 1.59
+Test Case '-[TapTests.TapTests testOtherLists]' passed (50.106 seconds).
+Test Case '-[TapTests.TapTests testOwnerReport]' started.
+TAP|負責人|營運報表每一段|完成
+Test Case '-[TapTests.TapTests testOwnerReport]' passed (161.789 seconds).
+Test Case '-[TapTests.TapTests testSearch]' started.
+TAP|搜尋|放大鏡 x=350 寬 62|訂單 寬 76
+TAP|搜尋|關掉後要再點一下才回到清單 true
+Test Case '-[TapTests.TapTests testSearch]' passed (41.565 seconds).
+Test Case '-[TapTests.TapTests testStore]' started.
+TAP|門市人員|網站 → 營運報表 → 30 天|完成
+Test Case '-[TapTests.TapTests testStore]' passed (24.466 seconds).
+Test Case '-[TapTests.TapTests testWaybill]' started.
+TAP|託運單|看得到內容 true
+Test Case '-[TapTests.TapTests testWaybill]' passed (143.808 seconds).
+	 Executed 9 tests, with 0 failures (0 unexpected) in 611.580 (611.597) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 611.580 (611.600) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 611.580 (611.610) seconds
