@@ -90,14 +90,9 @@ jobs:
           mkdir -p shots
           # 主要畫面（平常只截這些）
           scenes=(
+            "store-home|-demo -demoStore YES|18"
             "store-report|-demo -demoStore YES -demoRoute report|14"
-            "store-sites|-demo -demoStore YES -demoTab sites|14"
-            "store-home|-demo -demoStore YES|16"
-            "store-site|-demo -demoStore YES -demoRoute site|14"
-            "store-calls|-demo -demoStore YES -demoRoute report -demoScroll calls|14"
-            "report-calls|-demo -demoRoute report -demoScroll calls|18"
-            "report-queue|-demo -demoRoute report -demoScroll queue|18"
-            "report|-demo -demoRoute report|14"
+            "home|-demo|18"
           )
           if [ "$FULL" = "yes" ] || [ "$IPADSHOTS" = "yes" ]; then
             scenes+=(
@@ -140,7 +135,7 @@ jobs:
             limit 180 xcrun simctl install "$dev" "$app" || true
             limit 30 xcrun simctl ui "$dev" appearance "$appearance" || true
             limit 60 xcrun simctl launch "$dev" tw.studiox.console -demo >/dev/null || true
-            sleep 330
+            sleep 200
             if [ "$APPSTORE" = "yes" ]; then
               # 剛開機的系統通知（例如「Ready for Apple Intelligence」）會蓋在畫面上方：先開著 App 等它跳完、收掉
               limit 60 xcrun simctl launch "$dev" tw.studiox.console -demo >/dev/null || true
