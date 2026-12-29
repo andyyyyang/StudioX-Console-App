@@ -45,7 +45,7 @@ struct SiteLinksMenu: View {
             HeroIcon("ellipsis-horizontal", size: 20)
                 .foregroundStyle(Theme.ink)
         }
-        .accessibilityLabel("看網站、開啟後台、發邀請碼")
+        .accessibilityLabel(site.inviteURL == nil ? "看網站、開啟後台" : "看網站、開啟後台、發邀請碼")
         .sheet(isPresented: $inviting) { InviteCodeSheet(site: site) }
         .onAppear { if DemoServer.screenshots, UserDefaults.standard.string(forKey: "demoInvite") != nil { inviting = true } }
     }

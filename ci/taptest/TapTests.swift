@@ -142,7 +142,7 @@ final class TapTests: XCTestCase {
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15), "分享沒有打開")
 
         launch("-demoStore", "YES", "-demoRoute", "site")
-        let mine = app.buttons["看網站、開啟後台、發邀請碼"].firstMatch
+        let mine = app.buttons["看網站、開啟後台"].firstMatch
         XCTAssertTrue(mine.waitForExistence(timeout: 20))
         mine.tap()
         XCTAssertTrue(app.buttons["看網站"].firstMatch.waitForExistence(timeout: 8))
