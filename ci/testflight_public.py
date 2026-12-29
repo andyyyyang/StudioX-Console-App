@@ -243,13 +243,16 @@ def give_and_submit(group, build):
 
 
 def release_to_group(group, build_id, state):
-    """審核通過之後還要「開始測試」：沒開自動通知的 build 會停在 BETA_APPROVED，公開連結裝不到這一版。
+    """審核通過、自動通知開著：已經可以裝（群組裡還沒有人的時候 Apple 就停在 BETA_APPROVED），算可以測了。
+    自動通知關著的 build 還要「開始測試」，不然公開連結裝不到這一版：
     送出 buildBetaNotifications 就會變成測試中；Apple 會通知群組裡的測試員，所以先數人數，有人就先停（RELEASE_NOTIFY=yes 才送）"""
     if state != "BETA_APPROVED":
         return state
     d = (call("GET", f"/builds/{build_id}/buildBetaDetail").get("data") or {}).get("attributes") or {}
     people = call("GET", f"/betaGroups/{group['id']}/betaTesters", query={"limit": 200}).get("data", [])
     summary(f"- 自動通知測試員：{'開' if d.get('autoNotifyEnabled') else '關'}；群組裡現在 {len(people)} 位測試員")
+    if d.get("autoNotifyEnabled"):
+        return "READY_FOR_BETA_TESTING"
     if people and os.environ.get("RELEASE_NOTIFY", "") != "yes":
         summary("### ⏸ 群組裡已經有人，開始測試會通知他們：確認後設 RELEASE_NOTIFY=yes 再跑")
         return state
