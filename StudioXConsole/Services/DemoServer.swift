@@ -11,16 +11,20 @@ import Foundation
 ///   -demoTab sites|orders|inbox|account|search   打開哪個分頁
 ///   -demoRoute site|traffic|order|member|thread|mailbox|mailthread|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話；mailbox：信箱；mailthread：信箱打開的廠商來信）
 ///   -demoSheet today|chenmai.studiox.tw   首頁卡片打開的 sheet
+///   -demoStore YES   用門市人員的身分（晨麥手作，只有叫號與領券）
 ///   -demoLock YES   顯示 Face ID 的鎖定畫面
 ///   -demoTools YES   對話頁打開輸入列的「＋」選單（配 -demoRoute line）
 ///   -demoOpenAttachment YES   信裡的 PDF 附件一出現就點開（配 -demoRoute mailthread）
 ///   -demoAttach YES   回信的輸入列先附上一份掃描的 PDF、打好一段字（配 -demoRoute mailthread）
+///   -demoInvite form|made|share   發邀請碼的畫面、產生好了、分享選單（配 -demoRoute site）
 ///   -demoWaybill missing|garbled   託運單拿不到／檔案壞掉的樣子（配 -demoRoute shipped）
 nonisolated enum DemoServer {
     /// 現在是示範模式（歡迎頁按了「先看看示範」，登出就結束）
     nonisolated(unsafe) static var enabled = screenshots
     /// UI 截圖（啟動參數 -demo）：水珠不動、照參數打開指定的畫面
     static let screenshots = ProcessInfo.processInfo.arguments.contains("-demo")
+    /// 門市人員的身分（-demoStore YES）
+    private static let store = screenshots && UserDefaults.standard.bool(forKey: "demoStore")
     /// 假裝網路要多久（點擊測試用：-demoDelay 0.6，見 ci/taptest）
     static let delay = screenshots ? UserDefaults.standard.double(forKey: "demoDelay") : 0
 
@@ -49,7 +53,7 @@ nonisolated enum DemoServer {
         var status = 200
         let body: JSONValue
         switch url.path() {
-        case "/api/app/me": body = parse(me)
+        case "/api/app/me": body = parse(store ? storeMe : me)
         case "/api/app/schema": body = parse(schema(site: q("site") ?? ""))
         case "/api/app/record": body = parse(record(entity: q("entity") ?? "", id: q("id")))
         case "/api/mcp": body = mcp(request.httpBody)
@@ -61,9 +65,10 @@ nonisolated enum DemoServer {
         case "/api/app/devices": body = ["configured": false, "device": .null]
         case "/api/app/notifications": body = ["supported": false]
         case "/api/app/account": body = ["ok": true, "demo": true]
-        case "/api/app/decisions": body = request.httpMethod == "POST" ? ["ok": true] : parse(decisions)
+        case "/api/app/decisions": body = request.httpMethod == "POST" ? ["ok": true] : store ? ["decisions": []] : parse(decisions)
         case "/api/app/reply-draft": body = ["text": .string(replyDraft(request.httpBody))]
         case "/api/app/reply-suggest": body = parse(replySuggestion)
+        case "/api/app/invite-codes": body = parse(inviteCodes(request))
         case "/api/app/signature": body = ["name": "示範帳號", "title": "店長", "phone": ""]
         case let path where path.hasPrefix("/api/admin/") || path == "/api/copilot/settings":
             let reply = admin(path: path, method: request.httpMethod ?? "GET", body: request.httpBody)
@@ -379,7 +384,7 @@ nonisolated enum DemoServer {
     }
 
     /// 只是查資料的工具；其他都是寫入（示範模式：先跳確認，確認後回「已完成」，什麼都不會真的改）
-    private static let readTools: Set<String> = ["list", "get", "search", "ops_report", "traffic_report", "search_report", "site_guide", "list_sites", "email_signature"]
+    private static let readTools: Set<String> = ["list", "get", "search", "ops_report", "queue_report", "traffic_report", "search_report", "site_guide", "list_sites", "email_signature"]
 
     private static func tool(_ name: String, site: String, entity: String, args: JSONValue) -> String? {
         // 附件的上傳連結（只是上傳，不用確認；示範模式的上傳不會真的送出去）
@@ -406,7 +411,10 @@ nonisolated enum DemoServer {
             if args["confirmToken"]?.string != nil { return #"{"ok":true,"demo":true}"# }
             return #"{"needsConfirmation":true,"title":"確認（示範模式）","detail":"這是示範模式：按確認會顯示完成，但不會真的送出或修改任何資料。","confirmToken":"demo"}"#
         }
+        // 門市人員只有叫號報表：別的跟真的網站一樣拿不到
+        if store, name != "queue_report" { return nil }
         switch (name, entity) {
+        case ("queue_report", _): return queueReport(days: args["days"]?.int ?? 7, orders: false)
         case ("email_signature", _): return #"{"lines":["示範帳號｜店長","晨麥手作","02 2345 6789 · hello@chenmai.tw · chenmai.studiox.tw"]}"#
         case ("ops_report", _):
             guard site == "chenmai.studiox.tw" else { return nil }
@@ -501,6 +509,14 @@ nonisolated enum DemoServer {
 
     // MARK: 我與網站
 
+    /// 門市人員：不是 StudioX 的人、沒有流量、只有叫號報表這個工具
+    private static var storeMe: String { """
+    {"user":{"id":"demo-store","name":"小美","email":"store@studiox.tw","staff":false,"consoleLevel":null,"consoleLevelLabel":null,"consoleCaps":[]},
+     "sites":[
+      {"site":"chenmai.studiox.tw","name":"晨麥手作","org":"晨麥手作","url":"https://chenmai.studiox.tw","adminUrl":"https://chenmai.studiox.tw/login?sso=studiox","level":"store","levelLabel":"門市人員","icon":null,"tools":["queue_report"],"stats":null}
+     ]}
+    """ }
+
     private static let shopTools = #"["list","get","search","update","create","delete","set_images","update_order","bulk_update_orders","refund_order","confirm_bank_transfer","ops_report","reply_support","reply_xena","mail_action","mail_send","mail_draft","traffic_report","search_report","issue_coupons","send_campaign","send_line_campaign","send_promotion","manage_notification","recompute_tiers","test_integration"]"#
     private static let studioTools = #"["list","get","search","update","create","delete","set_images","traffic_report","search_report","reply_support","reply_xena"]"#
     private static let basicTools = #"["list","get","search","update","traffic_report"]"#
@@ -508,14 +524,31 @@ nonisolated enum DemoServer {
     private static var me: String { """
     {"user":{"id":"demo","name":"Andy","email":"demo@studiox.tw","staff":true,"consoleLevel":"owner","consoleLevelLabel":"負責人","consoleCaps":["console.read","console.manage","platform.read","platform.manage","users.level","audit.read","mcp.manage"]},
      "sites":[
-      {"site":"chenmai.studiox.tw","name":"晨麥手作","org":"晨麥手作","url":"https://chenmai.studiox.tw","adminUrl":"https://chenmai.studiox.tw/login?sso=studiox","level":"owner","levelLabel":"負責人","icon":null,"tools":\(shopTools),
+      {"site":"chenmai.studiox.tw","name":"晨麥手作","org":"晨麥手作","url":"https://chenmai.studiox.tw","adminUrl":"https://chenmai.studiox.tw/login?sso=studiox","inviteUrl":"https://console.studiox.tw/codes","level":"owner","levelLabel":"負責人","icon":null,"tools":\(shopTools),
        "stats":{"live":12,"visitors":1843,"pageviews":6120,"change":0.18,"trend":[\(trend([210, 245, 232, 268, 301, 287, 300]))]}},
       {"site":"studiox.tw","name":"StudioX.tw","org":"StudioX","url":"https://studiox.tw","adminUrl":"https://studiox.tw/login?sso=studiox","level":"owner","levelLabel":"負責人","icon":null,"tools":\(studioTools),
        "stats":{"live":3,"visitors":412,"pageviews":1380,"change":-0.04,"trend":[\(trend([62, 55, 71, 58, 60, 49, 57]))]}},
-      {"site":"mubai.studiox.tw","name":"木白設計","org":"木白設計","url":"https://mubai.studiox.tw","adminUrl":"https://mubai.studiox.tw/login?sso=studiox","level":"owner","levelLabel":"負責人","icon":null,"tools":\(basicTools),
+      {"site":"mubai.studiox.tw","name":"木白設計","org":"木白設計","url":"https://mubai.studiox.tw","adminUrl":"https://mubai.studiox.tw/login?sso=studiox","inviteUrl":"https://console.studiox.tw/codes","level":"owner","levelLabel":"負責人","icon":null,"tools":\(basicTools),
        "stats":{"live":1,"visitors":96,"pageviews":240,"change":0.07,"trend":[\(trend([11, 14, 12, 15, 13, 16, 15]))]}}
      ]}
     """ }
+
+    // MARK: 邀請碼（示範的碼，console 不認得）
+
+    private static func inviteCodes(_ request: URLRequest) -> String {
+        let expires = ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(7 * 86_400))
+        let old = #"{"id":"demo-1","code":"ABCD-2345","url":"https://console.studiox.tw/join?code=ABCD-2345","level":"staff","uses":1,"maxUses":3,"expiresAt":"\#(expires)"}"#
+        let body = request.httpBody.map { parse(String(decoding: $0, as: UTF8.self)) } ?? .null
+        switch request.httpMethod {
+        case "POST":
+            let new = #"{"id":"demo-2","code":"WXYZ-6789","url":"https://console.studiox.tw/join?code=WXYZ-6789","level":"\#(body["level"]?.string ?? "staff")","uses":0,"maxUses":\#(body["maxUses"]?.int ?? 1),"expiresAt":"\#(expires)"}"#
+            return #"{"id":"demo-2","codes":[\#(new),\#(old)]}"#
+        case "DELETE": return #"{"codes":[]}"#
+        default:
+            let store = request.url?.query()?.contains("chenmai") == true ? #""store","# : ""
+            return #"{"codes":[\#(old)],"levels":[\#(store)"staff","fulfillment","manager"]}"#
+        }
+    }
 
     // MARK: 營運、訂單
 
@@ -875,6 +908,7 @@ nonisolated enum DemoServer {
         let simple = { (key: String, label: String) in #"{"key":"\#(key)","label":"\#(label)","ops":{"list":true,"get":true,"update":true},"fields":[]}"# }
         let entities: [String]
         switch site {
+        case _ where store: entities = []
         case "chenmai.studiox.tw":
             entities = [product, simple("coupon", "折價券"), simple("banner", "商店橫幅"), simple("news", "公告"), simple("faq", "常見問題"), simple("user", "會員"),
                         simple("membership_tier", "會員等級規則"), simple("campaign", "行銷簡訊活動"), simple("line_campaign", "LINE 優惠推播"),
@@ -913,15 +947,27 @@ nonisolated enum DemoServer {
     }
 
     /// 現場排隊 → 線上成交（示範：區間越長數字越大）
-    private static func queueReport(days: Int) -> String {
-        let k = Double(max(7, min(days, 365))) / 30
+    /// orders: false＝門市人員的 queue_report（沒有商品、訂單、金額的欄位）
+    private static func queueReport(days: Int, orders withOrders: Bool = true) -> String {
+        let k = Double(max(withOrders ? 7 : 1, min(days, 365))) / 30
         func n(_ base: Double) -> Int { max(1, Int((base * k).rounded())) }
-        let tickets = n(420), scanned = n(236), viewed = n(118), carted = n(41), ordered = n(17)
+        let today = days == 1 && !withOrders
+        let tickets = today ? 16 : n(420), scanned = today ? 9 : n(236), viewed = n(118), carted = n(41), ordered = n(17)
         let orders = n(38), coupon = n(19), member = n(8), device = orders - coupon - member
-        let claimed = n(64), used = n(27), newMembers = n(41), fromQueue = n(52), reminded = n(22), usedAfterReminder = n(9)
+        let claimed = today ? 3 : n(64), used = n(27), newMembers = n(41), fromQueue = n(52), reminded = n(22), usedAfterReminder = n(9)
         let pct = { (a: Int, b: Int) in b > 0 ? Int((Double(a) / Double(b) * 100).rounded()) : 0 }
         let revenue = orders * 1580
-        return #"{"days":\#(days),"summary":"最近 \#(days) 天取號 \#(tickets) 張、\#(scanned) 位打開叫號頁（\#(pct(scanned, tickets))%）；當天看商品 \#(viewed) 位、加購物車 \#(carted) 位、下單 \#(ordered) 位（從叫號頁的商品點進去 \#(fromQueue) 位）。排隊帶來的訂單 \#(orders) 張、NT$\#(revenue.formatted())（占營收 18%），平均排隊後 2.6 天下單。","tickets":\#(tickets),"scanned":\#(scanned),"scanRatePercent":\#(pct(scanned, tickets)),"sameDay":{"viewed":\#(viewed),"carted":\#(carted),"ordered":\#(ordered),"viewRatePercent":\#(pct(viewed, scanned)),"cartRatePercent":\#(pct(carted, viewed)),"orderRatePercent":\#(pct(ordered, carted)),"fromQueue":\#(fromQueue)},"gift":{"claimed":\#(claimed),"newMembers":\#(newMembers),"used":\#(used),"usedRatePercent":\#(pct(used, claimed)),"reminded":\#(reminded),"usedAfterReminder":\#(usedAfterReminder),"usedAfterReminderPercent":\#(pct(usedAfterReminder, reminded))},"orders":{"count":\#(orders),"revenueLabel":"NT$\#(revenue.formatted())","revenueSharePercent":18,"orderSharePercent":21,"buyers":\#(n(34)),"avgDaysToOrder":2.6,"byEvidence":{"coupon":\#(coupon),"member":\#(member),"device":\#(device)}}}"#
+        // 每一天（一週一輪）：加起來就是上面的總數
+        let week = [(16, 9, 3), (12, 7, 1), (20, 11, 3), (18, 10, 3), (11, 6, 2), (12, 7, 2), (9, 5, 1)]
+        let daily = (0..<min(days, 31)).map { i -> String in
+            let d = week[i % 7]
+            return #"{"date":"\#(day(i))","tickets":\#(d.0),"called":\#([2, 5].contains(i % 7) ? d.0 - 1 : d.0),"missed":\#([2, 3, 4].contains(i % 7) ? 1 : 0),"scanned":\#(d.1),"claimed":\#(d.2)}"#
+        }.joined(separator: ",")
+        let calls = #""calls":{"called":\#(today ? tickets : tickets - max(1, days * 2 / 7)),"missed":\#(today ? 0 : n(12)),"avgWaitSeconds":1140},"daily":[\#(daily)]"#
+        if !withOrders {
+            return #"{"days":\#(days),"tickets":\#(tickets),"scanned":\#(scanned),"scanRatePercent":\#(pct(scanned, tickets)),"gift":{"claimed":\#(claimed),"newMembers":\#(newMembers),"used":\#(used)},\#(calls)}"#
+        }
+        return #"{\#(calls),"days":\#(days),"summary":"最近 \#(days) 天取號 \#(tickets) 張、\#(scanned) 位打開叫號頁（\#(pct(scanned, tickets))%）；當天看商品 \#(viewed) 位、加購物車 \#(carted) 位、下單 \#(ordered) 位（從叫號頁的商品點進去 \#(fromQueue) 位）。排隊帶來的訂單 \#(orders) 張、NT$\#(revenue.formatted())（占營收 18%），平均排隊後 2.6 天下單。","tickets":\#(tickets),"scanned":\#(scanned),"scanRatePercent":\#(pct(scanned, tickets)),"sameDay":{"viewed":\#(viewed),"carted":\#(carted),"ordered":\#(ordered),"viewRatePercent":\#(pct(viewed, scanned)),"cartRatePercent":\#(pct(carted, viewed)),"orderRatePercent":\#(pct(ordered, carted)),"fromQueue":\#(fromQueue)},"gift":{"claimed":\#(claimed),"newMembers":\#(newMembers),"used":\#(used),"usedRatePercent":\#(pct(used, claimed)),"reminded":\#(reminded),"usedAfterReminder":\#(usedAfterReminder),"usedAfterReminderPercent":\#(pct(usedAfterReminder, reminded))},"orders":{"count":\#(orders),"revenueLabel":"NT$\#(revenue.formatted())","revenueSharePercent":18,"orderSharePercent":21,"buyers":\#(n(34)),"avgDaysToOrder":2.6,"byEvidence":{"coupon":\#(coupon),"member":\#(member),"device":\#(device)}}}"#
     }
 
     // MARK: 行銷、通知、整合

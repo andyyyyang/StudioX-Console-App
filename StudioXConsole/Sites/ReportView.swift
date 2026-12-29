@@ -3,6 +3,7 @@ import SwiftUI
 /// 營運報表（網站後台首頁的數字）：選一段時間看訂單、收款、等出貨、客服待辦、異常；
 /// 會員：總數、這個月新加入、累積消費、各等級人數、消費最多的五位（點進會員頁）；
 /// 哪裡的人最常訂購：付款的訂單照收件的地方分縣市（網站的 ops_report section=regions，只有總數、沒有客人的資料）；
+/// 叫號與領券：號碼牌、叫到、過號、等候、領券和每一天（QueueCallsSection）。門市人員的報表只有這一段；
 /// 現場排隊 → 線上成交：取號、掃 QR 看叫號、當天看商品／加購物車／下單、排隊帶來的訂單（section=queue）。
 struct OpsReportView: View {
     let siteID: String
@@ -16,6 +17,8 @@ struct OpsReportView: View {
     @State private var loading = false
 
     private var site: SiteSummary? { model.site(siteID) }
+    /// 門市人員：只有叫號與領券（網站也只給這一段）
+    private var queueOnly: Bool { site?.queueOnly == true }
     /// 整頁（訂單、現場排隊、地區）同一段期間，和概況、流量、Google 搜尋共用（AnalyticsRange）：含今天往回算
     private var range: ReportRange { model.reportRange(siteID) }
     private var days: Int { range.days }
@@ -33,10 +36,15 @@ struct OpsReportView: View {
                     }
                     if let r = report {
                         orders(r)
-                    } else if loading {
+                    } else if loading && queue == nil {
                         SkeletonRows(rows: 4)
                     }
-                    if let q = queue {
+                    // 舊版網站沒有這幾格：不放
+                    if let q = queue, let calls = q["calls"], !calls.isNull {
+                        QueueCallsSection(report: q, phrase: range.phrase)
+                            .id("calls")
+                    }
+                    if let q = queue, !queueOnly {
                         queueSection(q)
                             .id("queue")
                     }
@@ -56,7 +64,7 @@ struct OpsReportView: View {
             // UI 截圖（-demoScroll regions／queue）：捲到「哪裡的人最常訂購」／「現場排隊 → 線上成交」
             .task(id: regions != nil && queue != nil) {
                 guard DemoServer.screenshots, regions != nil, queue != nil,
-                      let target = UserDefaults.standard.string(forKey: "demoScroll"), ["regions", "queue"].contains(target) else { return }
+                      let target = UserDefaults.standard.string(forKey: "demoScroll"), ["regions", "queue", "calls"].contains(target) else { return }
                 try? await Task.sleep(for: .milliseconds(600))
                 proxy.scrollTo(target, anchor: .top)
             }
@@ -81,14 +89,14 @@ struct OpsReportView: View {
 
     /// 網站有現場排隊的報表才放（沒有叫號的網站、舊版網站不顯示）；換區間時讀不到就留著上一次的
     private func loadQueue() async {
-        guard let q = try? await model.api.tool("ops_report", site: siteID, range.args.merging(["section": "queue"], uniquingKeysWith: { _, new in new })),
+        guard !queueOnly, let q = try? await model.api.tool("ops_report", site: siteID, range.args.merging(["section": "queue"], uniquingKeysWith: { _, new in new })),
               q["tickets"] != nil else { return }
         withAnimation(Motion.ease) { queue = q }
     }
 
     /// 網站有地區報表才放（舊版網站回錯誤就不顯示）；換區間時讀不到就留著上一次的
     private func loadRegions() async {
-        guard let r = try? await model.api.tool("ops_report", site: siteID, range.args.merging(["section": "regions"], uniquingKeysWith: { _, new in new })),
+        guard !queueOnly, let r = try? await model.api.tool("ops_report", site: siteID, range.args.merging(["section": "regions"], uniquingKeysWith: { _, new in new })),
               r["cities"] != nil else { return }
         withAnimation(Motion.ease) { regions = r }
     }
@@ -96,6 +104,16 @@ struct OpsReportView: View {
     private func load() async {
         loading = true
         defer { loading = false }
+        if queueOnly {
+            do {
+                let q = try await model.api.tool("queue_report", site: siteID, range.args)
+                withAnimation(Motion.ease) { queue = q }
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+            }
+            return
+        }
         do {
             report = try await model.api.tool("ops_report", site: siteID, range.args.merging(["section": "orders", "includeToday": true], uniquingKeysWith: { _, new in new }))
             error = nil
@@ -215,10 +233,13 @@ struct OpsReportView: View {
                 Stat(value: orders["avgDaysToOrder"]?.double ?? 0, label: "排隊後幾天下單", format: { _ in
                     orders["avgDaysToOrder"]?.double.map { "平均 \($0.formatted(.number.precision(.fractionLength(0...1)))) 天" } ?? "—"
                 })
-                Stat(value: Double(gift["claimed"]?.int ?? 0), label: "領會員禮", format: { _ in
-                    let claimed = gift["claimed"]?.int ?? 0
-                    return claimed == 0 ? "0 位" : "\(claimed) 位・用掉 \(gift["used"]?.int ?? 0)"
-                })
+                // 上面的「叫號與領券」已經有了就不重複
+                if q["calls"] == nil {
+                    Stat(value: Double(gift["claimed"]?.int ?? 0), label: "領會員禮", format: { _ in
+                        let claimed = gift["claimed"]?.int ?? 0
+                        return claimed == 0 ? "0 位" : "\(claimed) 位・用掉 \(gift["used"]?.int ?? 0)"
+                    })
+                }
                 // 會員禮快到期提醒（網站每天 11:20 提醒一次）：提醒了幾位、提醒之後才用掉幾張
                 Stat(value: Double(gift["reminded"]?.int ?? 0), label: "快到期提醒", format: { _ in
                     let reminded = gift["reminded"]?.int ?? 0

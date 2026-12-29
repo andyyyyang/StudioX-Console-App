@@ -53,6 +53,8 @@ struct SitesView: View {
     }
 
     private var summary: String {
+        // 門市人員看不到流量
+        if model.queueOnly { return "\(model.sites.count) 個網站。" }
         let visitors = model.sites.reduce(0) { $0 + ($1.stats?.visitors ?? 0) }
         return "\(model.sites.count) 個網站・最近 7 天 \(visitors.formatted()) 位訪客。"
     }
@@ -148,6 +150,8 @@ struct SiteWorkspace: View {
             }
             .navigationSplitViewStyle(.balanced)
             .onChange(of: section) { model.sitePaths[siteID] = [] }
+            // 門市人員只有營運報表：直接打開
+            .onAppear { if site.queueOnly, section == .overview { section = .report } }
         } else {
             EmptyState(title: "找不到這個網站", message: "你可能已經不是這個網站的成員。")
                 .pageWidth()
@@ -207,9 +211,11 @@ private struct SiteSectionSidebar: View {
     var body: some View {
         List(selection: $selection) {
             Section {
-                Label { Text("概況") } icon: { HeroIcon("squares-2x2", size: 18) }
-                    .tag(SiteSection.overview)
-                if site.tools.contains("ops_report") {
+                if !site.queueOnly {
+                    Label { Text("概況") } icon: { HeroIcon("squares-2x2", size: 18) }
+                        .tag(SiteSection.overview)
+                }
+                if site.hasReport {
                     Label { Text("營運報表") } icon: { HeroIcon("presentation-chart-line", size: 18) }
                         .tag(SiteSection.report)
                 }
@@ -249,6 +255,7 @@ private struct SiteSectionSidebar: View {
 struct SiteHeader: View {
     let site: SiteSummary
     @Environment(\.openURL) private var openURL
+    @State private var inviting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -271,6 +278,11 @@ struct SiteHeader: View {
                 if let url = site.url {
                     Button { openURL(url) } label: { Text("看網站 ↗︎") }
                         .buttonStyle(.brand(.ghost))
+                }
+                if site.inviteURL != nil {
+                    Button("發邀請碼") { inviting = true }
+                        .buttonStyle(.brand(.ghost))
+                        .sheet(isPresented: $inviting) { InviteCodeSheet(site: site) }
                 }
             }
         }

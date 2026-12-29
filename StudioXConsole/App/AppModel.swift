@@ -245,6 +245,8 @@ final class AppModel {
 
     var sites: [SiteSummary] { me?.sites ?? [] }
     var orderSites: [SiteSummary] { sites.filter(\.hasOrders) }
+    /// 每個網站都只看得到叫號與領券（門市人員）：收件匣、搜尋沒有東西可以看，不放
+    var queueOnly: Bool { !sites.isEmpty && sites.allSatisfy(\.queueOnly) && !canManageConsole }
     /// 平台管理（console 的後台人員）：能用哪些
     var consoleCaps: Set<String> { me?.consoleCaps ?? [] }
     var canManageConsole: Bool { consoleCaps.contains("console.read") || consoleCaps.contains("platform.read") || consoleCaps.contains("users.level") }

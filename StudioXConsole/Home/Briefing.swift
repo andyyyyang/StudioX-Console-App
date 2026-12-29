@@ -12,6 +12,8 @@ import SwiftUI
 final class Briefing {
     private(set) var ops: [String: OpsReport] = [:]
     private(set) var toShip: [String: [OrderSummary]] = [:]
+    /// 今天的叫號與領券（門市人員的網站：queue_report）
+    private(set) var queue: [String: JSONValue] = [:]
     private(set) var awaiting: [SupportThreadSummary] = []
     /// 一般信件（廠商、金流商）在等我們回：放信箱，不算進收件匣
     private(set) var mailAwaiting: [SupportThreadSummary] = []
@@ -47,6 +49,7 @@ final class Briefing {
     func reset() {
         ops = [:]
         toShip = [:]
+        queue = [:]
         awaiting = []
         mailAwaiting = []
         handoffs = []
@@ -62,6 +65,7 @@ final class Briefing {
     private struct SiteResult {
         var site: String
         var ops: OpsReport?
+        var queue: JSONValue?
         // nil＝這次沒拿到（留著上一次的，不能當成「沒有」）
         var toShip: [OrderSummary]?
         var awaiting: [SupportThreadSummary]?
@@ -122,6 +126,7 @@ final class Briefing {
             results.flatMap { r in r[keyPath: new] ?? old.filter { site($0) == r.site } }
         }
         ops = Dictionary(results.compactMap { r in (r.ops ?? ops[r.site]).map { (r.site, $0) } }, uniquingKeysWith: { first, _ in first })
+        queue = Dictionary(results.compactMap { r in (r.queue ?? queue[r.site]).map { (r.site, $0) } }, uniquingKeysWith: { first, _ in first })
         toShip = Dictionary(results.map { ($0.site, $0.toShip ?? toShip[$0.site] ?? []) }, uniquingKeysWith: { first, _ in first })
         let threads = merged(\.awaiting, awaiting + mailAwaiting, \.site).sorted { ($0.waitingHours ?? 0) > ($1.waitingHours ?? 0) }
         awaiting = threads.filter { !$0.isMail }
@@ -145,6 +150,9 @@ final class Briefing {
         if site.hasOrders {
             r.ops = try? await api.ops(site: site.id, days: 1)
             do { r.toShip = try await api.orders(site: site.id, status: "paid", limit: 30) } catch { note(error) }
+        }
+        if site.queueOnly {
+            do { r.queue = try await api.tool("queue_report", site: site.id, ["days": 1]) } catch { note(error) }
         }
         if site.hasSupport {
             do { r.awaiting = try await api.supportThreads(site: site.id) } catch { note(error) }

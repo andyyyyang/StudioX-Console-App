@@ -56,7 +56,7 @@ struct SiteSummary: Identifiable {
     var url: URL?
     /// 進後台（console 單一登入）
     var adminURL: URL?
-    /// 發邀請碼的頁面：只有這個網站的負責人有
+    /// 有這個網址＝他是這個網站的負責人，可以發邀請碼（App 用自己的畫面，網址是網頁版的）
     var inviteURL: URL?
     var levelLabel: String
     var iconImage: UIImage?
@@ -89,6 +89,10 @@ struct SiteSummary: Identifiable {
     var hasXenaDesk: Bool { tools.contains("reply_xena") }
     var hasTraffic: Bool { tools.contains("traffic_report") }
     var canRefund: Bool { tools.contains("refund_order") }
+    /// 有營運報表
+    var hasReport: Bool { tools.contains("ops_report") || queueOnly }
+    /// 營運報表只有「叫號與領券」這一段（門市人員：沒有訂單、流量、內容）
+    var queueOnly: Bool { tools.contains("queue_report") && !tools.contains("ops_report") }
 
     /// data:image/png;base64,…（SVG 讀不了：改顯示名稱的第一個字）
     private static func decodeDataURL(_ src: String) -> UIImage? {
