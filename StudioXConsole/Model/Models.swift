@@ -56,7 +56,7 @@ struct SiteSummary: Identifiable {
     var url: URL?
     /// 進後台（console 單一登入）
     var adminURL: URL?
-    /// 發邀請碼的頁面：只有這個網站的負責人有
+    /// 有這個網址＝他是這個網站的負責人，可以發邀請碼（App 用自己的畫面，網址是網頁版的）
     var inviteURL: URL?
     var levelLabel: String
     var iconImage: UIImage?
