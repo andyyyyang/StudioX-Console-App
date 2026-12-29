@@ -20,7 +20,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[taptest')
     # 和 TestFlight 同一種 Mac（Xcode 27）
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +65,9 @@ jobs:
           mkdir -p tap && ruby ci/taptest/project.rb "$PWD/tap" "$SDK"
           wait
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
+          # iOS 27 的模擬器剛開機的十幾分鐘很慢（通知服務沒回應，首頁停在載入中，新舊版都一樣）：先開著 App 等它
+          xcrun simctl launch "$SIM" tw.studiox.console -demo >/dev/null || true
+          sleep 240
           xcodebuild test -project tap/TapTests.xcodeproj -scheme TapTests -destination "id=$SIM" -derivedDataPath tapbuild -resultBundlePath tap/result.xcresult \
             2>&1 | tee tap.log | grep -E "TAP\||error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)" 
       - name: 整理

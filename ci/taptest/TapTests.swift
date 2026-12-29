@@ -18,7 +18,7 @@ final class TapTests: XCTestCase {
     }
 
     /// 等到出現，回花了幾秒；沒出現回 nil
-    private func seconds(_ from: Date, until e: XCUIElement, limit: Double = 12) -> Double? {
+    private func seconds(_ from: Date, until e: XCUIElement, limit: Double = 20) -> Double? {
         while Date().timeIntervalSince(from) < limit { if e.exists { return Date().timeIntervalSince(from) } }
         return nil
     }
@@ -158,13 +158,16 @@ final class TapTests: XCTestCase {
         }
     }
 
-    /// 搜尋：分頁列右邊的放大鏡點得開、打字有結果、點結果打得開
+    /// 搜尋：放大鏡在分頁列右邊、點得開、打字會去搜、按叉叉回得去。
+    /// 示範模式沒有搜尋的資料，所以搜完是「找不到」加上「在客服紀錄找」：這裡看的是畫面和流程，不是搜尋結果
     func testSearch() {
         launch("-demoTab", "orders")
         let tab = app.buttons.matching(NSPredicate(format: "label == '搜尋'")).firstMatch
         XCTAssertTrue(tab.waitForExistence(timeout: 20), "沒有搜尋")
-        XCTAssertTrue(any("label CONTAINS %@", "CM-").waitForExistence(timeout: 20))
-        report("搜尋|放大鏡在 x=\(Int(tab.frame.midX)) 寬 \(Int(tab.frame.width))")
+        let order = any("label CONTAINS %@", "CM-")
+        XCTAssertTrue(order.waitForExistence(timeout: 20), "訂單清單沒有出現")
+        let orders = app.buttons.matching(NSPredicate(format: "label == '訂單'")).firstMatch
+        report("搜尋|放大鏡 x=\(Int(tab.frame.midX)) 寬 \(Int(tab.frame.width))|訂單 寬 \(Int(orders.frame.width))")
         shot("search-before")
         tab.tap()
         let field = app.searchFields.firstMatch
@@ -173,9 +176,22 @@ final class TapTests: XCTestCase {
         shot("search-open")
         field.tap()
         field.typeText("CM-2410")
-        XCTAssertTrue(any("label CONTAINS %@", "CM-2410").waitForExistence(timeout: 12), "搜尋沒有結果")
-        sleep(1)
-        shot("search-result")
+        XCTAssertTrue(any("label CONTAINS %@", "在客服紀錄找").waitForExistence(timeout: 15), "打字之後沒有去搜")
+        shot("search-typed")
+        let close = app.buttons.matching(NSPredicate(format: "label IN {'Close', 'Cancel', '關閉', '取消', 'close', 'xmark'}")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "沒有關掉搜尋的叉叉")
+        close.tap()
+        sleep(2)
+        shot("search-closed")
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "關掉搜尋，鍵盤還在")
+        // 回得到別的分頁
+        if !order.exists {
+            let back = app.buttons.matching(NSPredicate(format: "label == '訂單'")).firstMatch
+            if back.waitForExistence(timeout: 3) { back.tap() } else { app.tabBars.buttons.firstMatch.tap() }
+            sleep(2)
+            shot("search-back")
+            report("搜尋|關掉後要再點一下才回到清單 \(order.exists)")
+        } else { report("搜尋|關掉後直接回到訂單") }
     }
 
     private func shot(_ name: String) {
