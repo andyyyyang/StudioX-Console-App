@@ -11,11 +11,11 @@ import Foundation
 ///   -demoTab sites|orders|inbox|account|search   打開哪個分頁
 ///   -demoRoute site|traffic|order|member|thread|mailbox|mailthread|line|products|product|xena   打開哪一頁（line：LINE 來的 Xena 對話；mailbox：信箱；mailthread：信箱打開的廠商來信）
 ///   -demoSheet today|chenmai.studiox.tw   首頁卡片打開的 sheet
+///   -demoStore YES   用門市人員的身分（晨麥手作，只有叫號與領券）
 ///   -demoLock YES   顯示 Face ID 的鎖定畫面
 ///   -demoTools YES   對話頁打開輸入列的「＋」選單（配 -demoRoute line）
 ///   -demoOpenAttachment YES   信裡的 PDF 附件一出現就點開（配 -demoRoute mailthread）
 ///   -demoAttach YES   回信的輸入列先附上一份掃描的 PDF、打好一段字（配 -demoRoute mailthread）
-///   -demoStore YES   用門市人員的身分（晨麥手作，只有叫號與領券）
 ///   -demoWaybill missing|garbled   託運單拿不到／檔案壞掉的樣子（配 -demoRoute shipped）
 nonisolated enum DemoServer {
     /// 現在是示範模式（歡迎頁按了「先看看示範」，登出就結束）
@@ -507,6 +507,14 @@ nonisolated enum DemoServer {
 
     // MARK: 我與網站
 
+    /// 門市人員：不是 StudioX 的人、沒有流量、只有叫號報表這個工具
+    private static var storeMe: String { """
+    {"user":{"id":"demo-store","name":"小美","email":"store@studiox.tw","staff":false,"consoleLevel":null,"consoleLevelLabel":null,"consoleCaps":[]},
+     "sites":[
+      {"site":"chenmai.studiox.tw","name":"晨麥手作","org":"晨麥手作","url":"https://chenmai.studiox.tw","adminUrl":"https://chenmai.studiox.tw/login?sso=studiox","level":"store","levelLabel":"門市人員","icon":null,"tools":["queue_report"],"stats":null}
+     ]}
+    """ }
+
     private static let shopTools = #"["list","get","search","update","create","delete","set_images","update_order","bulk_update_orders","refund_order","confirm_bank_transfer","ops_report","reply_support","reply_xena","mail_action","mail_send","mail_draft","traffic_report","search_report","issue_coupons","send_campaign","send_line_campaign","send_promotion","manage_notification","recompute_tiers","test_integration"]"#
     private static let studioTools = #"["list","get","search","update","create","delete","set_images","traffic_report","search_report","reply_support","reply_xena"]"#
     private static let basicTools = #"["list","get","search","update","traffic_report"]"#
@@ -520,14 +528,6 @@ nonisolated enum DemoServer {
        "stats":{"live":3,"visitors":412,"pageviews":1380,"change":-0.04,"trend":[\(trend([62, 55, 71, 58, 60, 49, 57]))]}},
       {"site":"mubai.studiox.tw","name":"木白設計","org":"木白設計","url":"https://mubai.studiox.tw","adminUrl":"https://mubai.studiox.tw/login?sso=studiox","level":"owner","levelLabel":"負責人","icon":null,"tools":\(basicTools),
        "stats":{"live":1,"visitors":96,"pageviews":240,"change":0.07,"trend":[\(trend([11, 14, 12, 15, 13, 16, 15]))]}}
-     ]}
-    """ }
-
-    /// 門市人員：不是 StudioX 的人、沒有流量、只有叫號報表這個工具
-    private static var storeMe: String { """
-    {"user":{"id":"demo-store","name":"小美","email":"store@studiox.tw","staff":false,"consoleLevel":null,"consoleLevelLabel":null,"consoleCaps":[]},
-     "sites":[
-      {"site":"chenmai.studiox.tw","name":"晨麥手作","org":"晨麥手作","url":"https://chenmai.studiox.tw","adminUrl":"https://chenmai.studiox.tw/login?sso=studiox","level":"store","levelLabel":"門市人員","icon":null,"tools":["queue_report"],"stats":null}
      ]}
     """ }
 
