@@ -5,33 +5,9 @@ on:
     branches: [claude/app-ios27-sdk-test]
 permissions:
   contents: write
+  actions: read
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {side: old, os: macos-26, ref: f6e0f5d}
-          - {side: new, os: xcode-27, ref: ""}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-        with: {fetch-depth: 50}
-      - run: |
-          set -o pipefail
-          if [ -n "${{ matrix.ref }}" ]; then git checkout -q ${{ matrix.ref }}; else sudo xcode-select -s "$(sh ci/pick_xcode.sh)/Contents/Developer"; fi
-          xcodebuild -version
-          xcrun metal --version >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
-          xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=26.2 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
-          grep -q "BUILD SUCCEEDED" build.log
-          /usr/libexec/PlistBuddy -c "Print :DTSDKName" -c "Print :MinimumOSVersion" build/Build/Products/Debug-iphonesimulator/StudioXConsole.app/Info.plist
-          tar -C build/Build/Products/Debug-iphonesimulator -czf app.tgz StudioXConsole.app
-      - uses: actions/upload-artifact@v4
-        with: {name: "app-${{ matrix.side }}", path: app.tgz, retention-days: 3}
   walk:
-    needs: build
     strategy:
       fail-fast: false
       matrix:
@@ -42,7 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
-        with: {name: "app-${{ matrix.side }}"}
+        with:
+          name: "app-${{ matrix.side }}"
+          run-id: ${{ matrix.side == 'old' && '52467547508' || '52467870890' }}
+          github-token: ${{ github.token }}
       - run: |
           tar xzf app.tgz
           [ "${{ matrix.os }}" = macos-26 ] || sudo xcode-select -s "$(sh ci/pick_xcode.sh)/Contents/Developer"
