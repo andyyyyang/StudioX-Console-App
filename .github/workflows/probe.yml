@@ -1,22 +1,19 @@
 name: 探測
-on: {push: {branches: [claude/app-ios27-probe]}}
+on: {push: {branches: [claude/app-ios27-probe2]}}
 permissions: {contents: write, actions: read}
 jobs:
   probe:
     runs-on: xcode-27
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
         with: {name: app-old, run-id: 52467547508, path: old, github-token: "${{ github.token }}"}
-      - uses: actions/download-artifact@v5
-        with: {name: app-new, run-id: 52467870890, path: new, github-token: "${{ github.token }}"}
       - run: |
-          (cd old && tar xzf app.tgz); (cd new && tar xzf app.tgz); mkdir fix
+          (cd old && tar xzf app.tgz); mkdir fix
           sudo xcode-select -s "$(sh ci/pick_xcode.sh)/Contents/Developer"
-          python3 ci/push.patch.py
           bash ci/probe.sh "$RUNNER_TEMP/out"
-        timeout-minutes: 45
+        timeout-minutes: 65
         continue-on-error: true
       - if: always()
         run: |

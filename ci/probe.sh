@@ -18,9 +18,21 @@ one() { # 版本 名稱 秒 參數
   echo "$1 $2 $(date +%T)"
 }
 inst() { limit 180 xcrun simctl install "$dev" "$1/StudioXConsole.app" || echo "install 逾時"; }
-for v in old new fix; do
-  inst $v; one $v warm 20 "-demo"
-  for i in 1 2 3; do one $v "box$i" 10 "-demo -demoRoute mailbox"; done
-done
 scenes=("home|-demo|14" "inbox|-demo -demoTab inbox|9" "sites|-demo -demoTab sites|9" "orders|-demo -demoTab orders|9" "search|-demo -demoTab search|9" "account|-demo -demoTab account|9" "site|-demo -demoRoute site|10" "order|-demo -demoRoute order|9" "line|-demo -demoRoute line|9" "tools|-demo -demoRoute line -demoTools YES|10" "mail|-demo -demoRoute mail|9" "product|-demo -demoRoute product|10" "xena|-demo -demoRoute xena|9" "sheet|-demo -demoSheet today|10" "voice|-demo -demoVoice YES|12" "welcome||9")
-for v in old new fix; do inst $v; for s in "${scenes[@]}"; do IFS='|' read -r n a w <<< "$s"; one $v "$n" "$w" "$a"; done; done
+inst fix; one fix warm 60 "-demo"
+# 熱機：等到首頁不再卡住（通知服務有回應）
+for i in 1 2 3 4 5 6; do one fix "warm$i" 25 "-demo -demoRoute mailbox"; done
+gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+mkdir -p tap && ruby ci/taptest/project.rb "$PWD/tap" 26.2
+xcodebuild test -project tap/TapTests.xcodeproj -scheme TapTests -destination "id=$dev" -derivedDataPath tapbuild -resultBundlePath tap/result.xcresult 2>&1 | grep -E "TAP\||error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)"
+xcrun xcresulttool export attachments --path tap/result.xcresult --output-path tap/shots >/dev/null 2>&1
+python3 - "$o" <<'PY'
+import json,subprocess,sys
+for t in json.load(open("tap/shots/manifest.json")):
+    for a in t["attachments"]:
+        n=a["suggestedHumanReadableName"].split("_")[0]
+        if a["exportedFileName"].endswith((".png",".jpg",".jpeg",".heic")) and " " not in n:
+            subprocess.run(["sips","-Z","1100","-s","format","jpeg","-s","formatOptions","75","tap/shots/"+a["exportedFileName"],"--out",sys.argv[1]+"/tap-"+n+".jpg"],stdout=subprocess.DEVNULL)
+PY
+limit 60 xcrun simctl status_bar "$dev" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+for v in fix old; do inst $v; for s in "${scenes[@]}"; do IFS='|' read -r n a w <<< "$s"; one $v "$n" "$w" "$a"; done; done
