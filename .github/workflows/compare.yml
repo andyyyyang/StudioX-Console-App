@@ -1,0 +1,86 @@
+# 暫時的：舊 SDK 和新 SDK 打包的 App，在 iOS 26 和 iOS 27 上每個畫面比一次＋點擊測試（不合併）
+name: 新舊比對
+on:
+  push:
+    branches: [claude/app-ios27-sdk-test]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {side: old, os: macos-26, ref: f6e0f5d}
+          - {side: new, os: xcode-27, ref: ""}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with: {fetch-depth: 50}
+      - run: |
+          set -o pipefail
+          if [ -n "${{ matrix.ref }}" ]; then git checkout -q ${{ matrix.ref }}; else sudo xcode-select -s "$(sh ci/pick_xcode.sh)/Contents/Developer"; fi
+          xcodebuild -version
+          xcrun metal --version >/dev/null 2>&1 || xcodebuild -downloadComponent MetalToolchain
+          xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=26.2 2>&1 | tee build.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+          /usr/libexec/PlistBuddy -c "Print :DTSDKName" -c "Print :MinimumOSVersion" build/Build/Products/Debug-iphonesimulator/StudioXConsole.app/Info.plist
+          tar -C build/Build/Products/Debug-iphonesimulator -czf app.tgz StudioXConsole.app
+      - uses: actions/upload-artifact@v4
+        with: {name: "app-${{ matrix.side }}", path: app.tgz, retention-days: 3}
+  walk:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [xcode-27, macos-26]
+        side: [old, new]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: {name: "app-${{ matrix.side }}"}
+      - run: |
+          tar xzf app.tgz
+          [ "${{ matrix.os }}" = macos-26 ] || sudo xcode-select -s "$(sh ci/pick_xcode.sh)/Contents/Developer"
+          bash ci/compare_shots.sh "$PWD/StudioXConsole.app" "$RUNNER_TEMP/out"
+        timeout-minutes: 65
+        continue-on-error: true
+      - name: 點
+        if: always()
+        timeout-minutes: 25
+        run: |
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document
+          mkdir -p tap && ruby ci/taptest/project.rb "$PWD/tap" 26.2
+          SIM=$(xcrun simctl list devices available -j | python3 -c "
+          import json,re,sys
+          d=json.load(sys.stdin)['devices']
+          print(next(x['udid'] for k in sorted([k for k in d if 'iOS' in k],key=lambda k:[int(x) for x in re.findall(r'\d+',k)],reverse=True) for x in d[k] if x['name']=='iPhone 17'))")
+          xcrun simctl boot "$SIM" || true; xcrun simctl bootstatus "$SIM" >/dev/null
+          xcrun simctl ui "$SIM" appearance dark
+          xcrun simctl install "$SIM" StudioXConsole.app
+          xcodebuild test -project tap/TapTests.xcodeproj -scheme TapTests -destination "id=$SIM" -derivedDataPath tapbuild -resultBundlePath tap/result.xcresult 2>&1 | grep -E "TAP\||error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)" || true
+          xcrun xcresulttool export attachments --path tap/result.xcresult --output-path tap/shots || true
+          mkdir -p "$RUNNER_TEMP/out/tap"
+          python3 - <<'PY'
+          import json,os,subprocess
+          o=os.environ["RUNNER_TEMP"]+"/out/tap/"
+          for t in json.load(open("tap/shots/manifest.json")):
+              for a in t["attachments"]:
+                  n=a["suggestedHumanReadableName"].split("_")[0]
+                  subprocess.run(["sips","-Z","1100","-s","format","jpeg","-s","formatOptions","75","tap/shots/"+a["exportedFileName"],"--out",o+n+".jpg"],stdout=subprocess.DEVNULL)
+          PY
+      - name: 放回分支
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          d="compare/${{ matrix.os }}-${{ matrix.side }}"
+          for i in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin "$GITHUB_REF_NAME"; git reset -q --hard FETCH_HEAD
+            mkdir -p "$d"; cp -R "$RUNNER_TEMP/out/." "$d/"; git add compare
+            git diff --cached --quiet && exit 0
+            git commit -qm "比對截圖 [skip ci]"; git push -q origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep $((i*7))
+          done; exit 1
