@@ -43,7 +43,7 @@ STATES = {
     "IN_BETA_TESTING": "測試中",
     "EXPIRED": "這個 build 過期了（TestFlight 的 build 放 90 天）",
 }
-OPEN = {"BETA_APPROVED", "READY_FOR_BETA_TESTING", "IN_BETA_TESTING"}
+OPEN = {"READY_FOR_BETA_TESTING", "IN_BETA_TESTING"}
 PENDING = {"WAITING_FOR_BETA_REVIEW", "IN_BETA_REVIEW", "IN_EXPORT_COMPLIANCE_REVIEW", "PROCESSING"}
 
 
@@ -242,6 +242,31 @@ def give_and_submit(group, build):
     return state
 
 
+def release_to_group(group, build_id, state):
+    """審核通過之後還要「開始測試」：沒開自動通知的 build 會停在 BETA_APPROVED，公開連結裝不到這一版。
+    送出 buildBetaNotifications 就會變成測試中；Apple 會通知群組裡的測試員，所以先數人數，有人就先停（RELEASE_NOTIFY=yes 才送）"""
+    if state != "BETA_APPROVED":
+        return state
+    d = (call("GET", f"/builds/{build_id}/buildBetaDetail").get("data") or {}).get("attributes") or {}
+    people = call("GET", f"/betaGroups/{group['id']}/betaTesters", query={"limit": 200}).get("data", [])
+    summary(f"- 自動通知測試員：{'開' if d.get('autoNotifyEnabled') else '關'}；群組裡現在 {len(people)} 位測試員")
+    if people and os.environ.get("RELEASE_NOTIFY", "") != "yes":
+        summary("### ⏸ 群組裡已經有人，開始測試會通知他們：確認後設 RELEASE_NOTIFY=yes 再跑")
+        return state
+    try:
+        call("POST", "/buildBetaNotifications", {"data": {"type": "buildBetaNotifications", "relationships": {
+            "build": {"data": {"type": "builds", "id": build_id}}}}})
+    except ApiError as e:
+        summary(f"- ⚠️ 開始測試沒有成功，Apple 說：{apple_error(e)}")
+        return external_state(build_id)
+    for _ in range(12):
+        state = external_state(build_id)
+        if state == "IN_BETA_TESTING":
+            break
+        time.sleep(5)
+    return state
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--version", required=True)
@@ -274,6 +299,7 @@ def main():
     while state in PENDING and time.time() < deadline:
         time.sleep(60)
         state = external_state(build["id"])
+    state = release_to_group(group, build["id"], state)
     if args.wait:
         summary(f"- 現在：{STATES.get(state, state or '?')}")
 
@@ -284,6 +310,7 @@ def main():
         ready = state in OPEN
         summary(f"\n### {'✅' if ready else '⏳'} 公開連結：{link}\n"
                 + ("用 iPhone 點開，照畫面裝 TestFlight、再按「開始測試」。" if ready else
+                   "審核過了，但這一版還沒開始測試，現在點開裝不到。" if state == "BETA_APPROVED" else
                    "連結已經可以給人；Apple 審核通過之前點開會看到「目前不接受新的測試員」，過了就能裝。")
                 + f"\n人數上限 {group['attributes'].get('publicLinkLimit') or LIMIT}（App Store Connect → TestFlight →「{GROUP}」可以改）")
     else:
