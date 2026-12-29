@@ -140,13 +140,14 @@ final class TapTests: XCTestCase {
         share.tap()
         sleep(4)
         shot("waybill-ok-share")
-        app.swipeDown(velocity: .fast)
+        XCTAssertEqual(app.state, .runningForeground, "按分享之後 App 不見了")
 
         openWaybill("ok")
         wait(for: [expectation(for: NSPredicate(format: "isEnabled == true"), evaluatedWith: print)], timeout: 10)
         print.tap()
         sleep(5)
         shot("waybill-ok-print")
+        XCTAssertEqual(app.state, .runningForeground, "按列印之後 App 不見了")
 
         for (mode, words) in [("missing", "過了 24 小時"), ("garbled", "沒有給託運單的檔案")] {
             openWaybill(mode)

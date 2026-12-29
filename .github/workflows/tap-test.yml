@@ -27,13 +27,6 @@ jobs:
         side: ${{ fromJSON(contains(github.event.head_commit.message, '[taptest-old]') && '["new","old"]' || '["new"]') }}
         os: [macos-26, macos-15]
     steps:
-      - name: 後到的讓開
-        env: {GH_TOKEN: "${{ github.token }}"}
-        run: |
-          sleep 6
-          first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=50" --jq \
-            '[.jobs[] | select((.name | startswith("tap (${{ matrix.side }},")) and (.runner_name // "") != "" and (.status == "in_progress" or .conclusion == "success"))] | sort_by(.started_at, .name) | .[0].name // ""')
-          [ -z "$first" ] || [ "$first" = "tap (${{ matrix.side }}, ${{ matrix.os }})" ] || { echo "::notice::$first 已經在測，這台讓開"; exit 1; }
       - uses: actions/checkout@v5
         with: {fetch-depth: 50}
       - name: 換成改之前的程式（只留假裝網路的時間）
@@ -82,8 +75,9 @@ jobs:
           n=0
           for t in json.load(open('manifest.json')):
             for a in t['attachments']:
-              n+=1; shutil.copy(a['exportedFileName'],'/tmp/o/%02d.png'%n); print(n,a.get('suggestedHumanReadableName'))" | tee /tmp/o/names.txt
-          for f in /tmp/o/*.png; do sips -s format jpeg -Z 1100 "$f" --out "${f%.png}.jpg" >/dev/null; rm "$f"; done
+              m=a.get('suggestedHumanReadableName') or ''
+              if m.startswith('waybill') or 'ailure' in m or 'aunch' in m: n+=1; shutil.copy(a['exportedFileName'],'/tmp/o/${{ matrix.os }}-%02d.png'%n); print(n,m)" | tee /tmp/o/${{ matrix.os }}-names.txt
+          for f in /tmp/o/*.png; do sips -s format jpeg -Z 1100 "$f" --out "${f%.png}.jpg" >/dev/null || true; rm "$f"; done
           cd "$GITHUB_WORKSPACE"; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3; do git fetch -q origin claude/app-waybill-test; git checkout -qf -B shots FETCH_HEAD; mkdir -p ci/taptest/shots; cp -R /tmp/o/* ci/taptest/shots/; git add -f ci/taptest/shots; git commit -qm "點擊測試截圖 [skip ci]"; git push -q origin shots:claude/app-waybill-test && break; sleep 5; done
       - uses: actions/upload-artifact@v4
