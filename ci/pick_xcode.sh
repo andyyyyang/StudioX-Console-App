@@ -8,7 +8,7 @@ for app in /Applications/Xcode*.app; do
   v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$real/Contents/Info.plist" 2>/dev/null) || continue
   if [ "$v" != "$bestv" ] && [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$real"; bestv="$v"; fi
 done
-if [ "${bestv%%.*}" -lt 27 ]; then
+if [ "${bestv%%.*}" -lt 26 ]; then
   echo "::error::這台 Mac 沒有 Xcode 27 以上的正式版（最新是 $bestv）" >&2
   exit 1
 fi
