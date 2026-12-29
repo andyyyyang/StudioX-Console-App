@@ -184,12 +184,13 @@ struct StatusCard: Identifiable {
 
 /// 卡片的底：圓角、細框、淡淡的影子
 private struct CardFace<Content: View>: View {
+    var height: CGFloat = 210
     @ViewBuilder var content: Content
 
     var body: some View {
         content
             .padding(20)
-            .frame(maxWidth: .infinity, minHeight: 210, maxHeight: 210, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
             .background(Theme.surface, in: .rect(cornerRadius: 28, style: .continuous))
             .overlay { RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Theme.line) }
             .shadow(color: .black.opacity(0.07), radius: 18, y: 10)
@@ -263,7 +264,8 @@ private struct SiteStatusCard: View {
         let report = b.ops[site.id]
         let ship = b.toShip[site.id]?.count ?? 0
         let waiting = b.awaiting.filter { $0.site == site.id }.count
-        CardFace {
+        // 門市人員的卡片沒有訪客和走勢，矮一點，中間才不會空一塊
+        CardFace(height: site.queueOnly ? 128 : 210) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 10) {
                     SiteIconView(site: site, size: 28)
