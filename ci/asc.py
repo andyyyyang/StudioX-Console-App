@@ -802,9 +802,24 @@ def give_to_internal_groups(app_id, build_id):
     return internal
 
 
+def built_with(build_id):
+    """Apple 那邊看到的：這個 build 用哪個 SDK 打包、最低系統（2027 年 4 月起要 iOS 27 SDK 以上）"""
+    try:
+        r = call("GET", f"/builds/{build_id}", query={"include": "buildBundles"})
+    except ApiError as e:
+        print(f"看不到 build 的 SDK：{e}")
+        return
+    min_os = r["data"]["attributes"].get("minOsVersion")
+    for b in r.get("included", []):
+        a = b.get("attributes", {})
+        if a.get("sdkBuild"):
+            summary(f"- Apple 看到的 SDK：{a['sdkBuild']}，最低系統 iOS {min_os}")
+
+
 def finish(args):
     build = wait_for_build(args.app, args.version, args.build)
     summary(f"### ✅ {args.version}（{args.build}）已經在 TestFlight")
+    built_with(build["id"])
     text = open(args.notes, encoding="utf-8").read().strip()[:3900] if args.notes else ""
     if text:
         try:

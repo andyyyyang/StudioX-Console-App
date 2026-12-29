@@ -77,11 +77,12 @@ jobs:
   build:
     needs: prepare
     if: needs.prepare.outputs.ready == 'true'
-    # GitHub 的 Mac 有時排不到（等 15 分鐘就被取消）：幾種一起排，先排到的那台打包，後到的馬上讓開
+    # 只有 xcode-27 這種 Mac 有 Xcode 27（別的只到 26，Apple 4 月起不收）；xcode-27-xlarge 要錢，不用。
+    # 之後有別種 Mac 也裝了 27 以上，加進 matrix 就會一起排，先排到的那台打包，後到的馬上讓開
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, macos-15, macos-15-intel]
+        os: [xcode-27]
     continue-on-error: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -107,25 +108,13 @@ jobs:
 
       - uses: actions/checkout@v5
 
-      - name: 選 Xcode（有 27 用 27，沒有就用最新的）
+      - name: 選 Xcode（27 以上的正式版）
         run: |
-          best=""; bestv="0"
-          for app in /Applications/Xcode*.app; do
-            v=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist" 2>/dev/null) || continue
-            if [ "$v" != "$bestv" ] && [ "$(printf '%s\n%s\n' "$bestv" "$v" | sort -V | tail -1)" = "$v" ]; then best="$app"; bestv="$v"; fi
-          done
+          best=$(sh ci/pick_xcode.sh)
           sudo xcode-select -s "$best/Contents/Developer"
           xcodebuild -version
-          if [ "${bestv%%.*}" -lt 27 ]; then
-            # GitHub 的 Mac 還沒有 Xcode 27：最低系統版本先設成這個 SDK 的版本（不能比 SDK 新），裝得上 iOS 27 一樣
-            sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-            echo "DEPLOY_OVERRIDE=IPHONEOS_DEPLOYMENT_TARGET=$sdk" >> "$GITHUB_ENV"
-            echo "::warning::這台 runner 還沒有 Xcode 27，這一版用 Xcode $bestv（iOS $sdk SDK）建置"
-            echo "- 用 Xcode $bestv 建置（GitHub 還沒裝 Xcode 27），最低系統 iOS $sdk" >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "DEPLOY_OVERRIDE=" >> "$GITHUB_ENV"
-            echo "- 用 Xcode $bestv 建置" >> "$GITHUB_STEP_SUMMARY"
-          fi
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          echo "- 用 $(xcodebuild -version | head -1)（iOS $sdk SDK）建置" >> "$GITHUB_STEP_SUMMARY"
 
       - id: meta
         name: 版本與版號
@@ -198,9 +187,19 @@ jobs:
             CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/signing/appstore.entitlements" \
             OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
             CURRENT_PROJECT_VERSION="${{ steps.meta.outputs.build }}" \
-            $DEPLOY_OVERRIDE \
             2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning:|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
+
+      # 2027 年 4 月起 Apple 只收 iOS 27 SDK 以上打包的 App（ITMS-90725）：上傳前看 App 裡實際寫的是哪個 SDK
+      - name: 確認用的是 iOS 27 以上的 SDK
+        run: |
+          plist="$RUNNER_TEMP/StudioX.xcarchive/Products/Applications/StudioXConsole.app/Info.plist"
+          get() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+          sdk=$(get DTSDKName); min=$(get MinimumOSVersion)
+          echo "SDK $sdk（$(get DTSDKBuild)）・Xcode $(get DTXcode)（$(get DTXcodeBuild)）・最低系統 iOS $min"
+          echo "- App 裡寫的 SDK：$sdk，最低系統 iOS $min" >> "$GITHUB_STEP_SUMMARY"
+          major=${sdk#iphoneos}; major=${major%%.*}
+          [ "$major" -ge 27 ] || { echo "::error::這一版是用 $sdk 打包的，Apple 從 2027 年 4 月起不收"; exit 1; }
 
       - name: 上傳到 App Store Connect
         id: upload
