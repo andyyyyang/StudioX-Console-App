@@ -24,7 +24,7 @@ struct CompactSiteHeader: View {
     }
 }
 
-/// 右上角的 ⋯：看網站、開啟網頁版後台
+/// 右上角的 ⋯：看網站、開啟網頁版後台、發邀請碼（負責人）
 struct SiteLinksMenu: View {
     let site: SiteSummary
     @Environment(\.openURL) private var openURL
@@ -36,6 +36,9 @@ struct SiteLinksMenu: View {
             }
             if let url = site.adminURL {
                 Button("開啟網頁版後台", systemImage: "arrow.up.right.square") { openURL(url) }
+            }
+            if let url = site.inviteURL {
+                Button("發邀請碼給同事", systemImage: "person.badge.plus") { openURL(url) }
             }
         } label: {
             HeroIcon("ellipsis-horizontal", size: 20)

@@ -437,7 +437,7 @@ struct ConsoleSiteView: View {
                     ForEach(d.invites) { inv in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(inv.email ?? "沒有指定 Email")
+                                Text(inv.code.map { "邀請碼 \($0)" } ?? inv.email ?? "沒有指定 Email")
                                     .textRole(.body)
                                     .foregroundStyle(Theme.ink)
                                 Text("\(ConsoleLevel.label(inv.level))・\(inv.expiresAt.map { "\($0.shortText) 到期" } ?? "")")

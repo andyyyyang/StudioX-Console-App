@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 歡迎頁＝登入頁：和 console 的網頁登入同一套品牌（studiox-cms 的 auth/AuthScreen.tsx）。
 ///   上面：大字 StudioX ＋ 3D 玻璃 Logo（studiox.tw 首頁同一份：三塊積木轉著散開又組合，可以用手指抓著玩）
-///   下面：透明的玻璃面板，Xena 打招呼；「用 StudioX 帳號登入」打開 console 的登入頁（Apple、Email、邀請都一樣）
+///   下面：透明的玻璃面板，Xena 打招呼；「用 StudioX 帳號登入」打開 console 的登入頁（Apple、Email 登入或註冊；還沒加入網站的人接著輸入邀請碼）
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
@@ -87,7 +87,7 @@ struct WelcomeView: View {
             .buttonStyle(AuthButtonStyle())
             .disabled(busy)
 
-            Text("Apple 或 Email 都可以。收到邀請連結的話，直接打開連結就能加入網站。")
+            Text("第一次用？同一個按鈕進去就能註冊，Apple 或 Email 都可以，再輸入邀請碼加入網站。")
                 .font(.brand(12.5, .regular))
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)

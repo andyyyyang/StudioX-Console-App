@@ -56,6 +56,8 @@ struct SiteSummary: Identifiable {
     var url: URL?
     /// 進後台（console 單一登入）
     var adminURL: URL?
+    /// 發邀請碼的頁面：只有這個網站的負責人有
+    var inviteURL: URL?
     var levelLabel: String
     var iconImage: UIImage?
     var iconFill: Bool
@@ -69,6 +71,7 @@ struct SiteSummary: Identifiable {
         org = json["org"]?.string
         url = json["url"]?.string.flatMap(URL.init(string:))
         adminURL = json["adminUrl"]?.string.flatMap(URL.init(string:))
+        inviteURL = json["inviteUrl"]?.string.flatMap(URL.init(string:))
         levelLabel = json["levelLabel"]?.string ?? ""
         let icon = json["icon"]
         iconImage = icon?["src"]?.string.flatMap(SiteSummary.decodeDataURL)

@@ -25,7 +25,7 @@ struct SitesView: View {
                         }
                     }
                     if model.sites.isEmpty {
-                        EmptyState(title: "目前沒有可以管理的網站", message: "收到邀請連結的話，直接打開連結就能加入網站。")
+                        EmptyState(title: "目前沒有可以管理的網站", message: "有邀請碼的話，登出再登入一次就能輸入。收到邀請連結的話，直接打開連結就能加入。")
                     } else {
                         VStack(alignment: .leading, spacing: 10) {
                             if model.canManageConsole { Eyebrow("你的網站") }

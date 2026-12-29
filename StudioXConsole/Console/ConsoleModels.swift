@@ -107,6 +107,8 @@ struct ConsoleSiteDetail {
     struct Invite: Identifiable, Hashable {
         let id: String
         var email: String?
+        /// 邀請碼（不是邀請連結）才有
+        var code: String?
         var level: String
         var expiresAt: Date?
         var createdAt: Date?
@@ -159,7 +161,7 @@ struct ConsoleSiteDetail {
                    title: $0["signature"]?["title"]?.string)
         }
         invites = (j["invites"]?.array ?? []).map {
-            Invite(id: $0["id"]?.string ?? "", email: $0["email"]?.string, level: $0["level"]?.string ?? "staff",
+            Invite(id: $0["id"]?.string ?? "", email: $0["email"]?.string, code: $0["code"]?.string, level: $0["level"]?.string ?? "staff",
                    expiresAt: $0["expiresAt"]?.date, createdAt: $0["createdAt"]?.date)
         }
         launch = (j["launch"]?.array ?? []).map(LaunchStep.init)
