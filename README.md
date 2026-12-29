@@ -6,7 +6,7 @@ StudioX 後台的 iOS App：一個 App 管你在 StudioX Console 上所有的網
 
 ## 開啟
 
-Xcode 27（macOS Tahoe 26.6 以上、Apple silicon），目標 iOS 27。
+Xcode 27（macOS Tahoe 26.6 以上、Apple silicon），用 iOS 27 SDK，最低系統 iOS 26.2。
 
 ```bash
 open StudioXConsole.xcodeproj
@@ -20,7 +20,7 @@ Signing & Capabilities 選自己的 Team 就能跑模擬器或實機。專案用
 ### 建置與上架
 
 - **每次推上 GitHub 都會編一次**（`.github/workflows/ios.yml`）：GitHub 的 Mac（macos-26）用共用的 scheme 編模擬器版、不簽章
-  （有 Xcode 27 用 27；GitHub 還沒裝的時候用最新的 Xcode 26，只有 iOS 27 才有的 API 以 Xcode 27 為準）；編不過時 Actions 的摘要列出每個錯誤與警告（檔案、行號）。只在 App 的檔案有改時跑，
+  （GitHub 的 `xcode-27`，用 27 以上最新的正式版，見 `ci/pick_xcode.sh`）；編不過時 Actions 的摘要列出每個錯誤與警告（檔案、行號）。只在 App 的檔案有改時跑，
   同一個分支連推只編最新的一次。私有 repo 的 Mac 分鐘數是一般的 10 倍，注意 GitHub 方案的額度。
 - **推上來就出一版 TestFlight**（`.github/workflows/testflight.yml`）：GitHub 的 Mac 用 App Store Connect API 金鑰自己處理簽章，
   不用打開 Xcode、不用接 iPhone、不用匯出憑證：
@@ -34,7 +34,7 @@ Signing & Capabilities 選自己的 Team 就能跑模擬器或實機。專案用
     還不是的人會先收到 Apple 的團隊邀請（Developer、只看得到這個 App、不能動憑證）；接受後再跑一次，就會收到 TestFlight 邀請
   - 推到 `main` 或 `claude/ios-app-prototype-4492mf`（App 的檔案有改）就跑，也可以在 Actions → TestFlight → Run workflow 手動跑
   - 版號用 UTC 時間（`2610021405`＝26/10/02 14:05），版本改 `MARKETING_VERSION`
-  - GitHub 還沒裝 Xcode 27 的時候用最新的 Xcode 建置，最低系統先設成那個 SDK 的版本（摘要會寫用了哪一版）
+  - 用 GitHub 的 `xcode-27`（免費；`xcode-27-xlarge` 要錢，不用）打包。上傳前會檢查 App 裡寫的 SDK 是 iOS 27 以上：Apple 從 2027 年 4 月起不收更舊的（ITMS-90725）
   - Secrets 還沒設定時整個流程跳過，不會失敗；Mac 的部分大約 10 分鐘（私有 repo 的 Mac 分鐘數是一般的 10 倍）
 
   **第一次設定（只有這幾步要在網頁上做）**：

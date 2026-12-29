@@ -18,14 +18,14 @@ env:
 jobs:
   tap:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[taptest')
-    # GitHub 的 Mac 有時排不到（等 15 分鐘就被取消）：兩種一起排，先排到的那台測，後到的讓開
+    # 和 TestFlight 同一種 Mac（Xcode 27）
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         side: ${{ fromJSON(contains(github.event.head_commit.message, '[taptest-old]') && '["new","old"]' || '["new"]') }}
-        os: [macos-26, macos-15]
+        os: [xcode-27]
     steps:
       - name: 後到的讓開
         env: {GH_TOKEN: "${{ github.token }}"}
@@ -48,7 +48,7 @@ jobs:
         run: |
           [ -z "$SKIP" ] || exit 0
           set -o pipefail
-          best=$(ls -d /Applications/Xcode*.app | while read a; do echo "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$a/Contents/Info.plist") $a"; done | sort -V | tail -1 | cut -d' ' -f2-)
+          best=$(sh ci/pick_xcode.sh)
           sudo xcode-select -s "$best/Contents/Developer"
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
           SIM=$(xcrun simctl list devices available -j | python3 -c "
@@ -56,7 +56,7 @@ jobs:
           d=json.load(sys.stdin)['devices']
           k=sorted([k for k in d if 'iOS' in k],key=lambda k:[int(x) for x in re.findall(r'\d+',k)])
           v=[x for r in reversed(k) for x in d[r]]
-          print(next(x['udid'] for n in ('iPhone 17 Pro','iPhone 16 Pro','iPhone') for x in v if x['name'].startswith(n)))")
+          print(next(x['udid'] for n in ('iPhone 18 Pro','iPhone 17 Pro','iPhone 16 Pro','iPhone') for x in v if x['name'].startswith(n)))")
           (xcrun simctl boot "$SIM" && xcrun simctl bootstatus "$SIM" >/dev/null) &
           xcodebuild build -project StudioXConsole.xcodeproj -scheme StudioXConsole -configuration Debug -destination "generic/platform=iOS Simulator" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET="$SDK" 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
