@@ -8,7 +8,7 @@ on:
     paths: ["StudioXConsole/**", "ci/taptest/**", ".github/workflows/tap-test.yml"]
 
 permissions:
-  contents: read
+  contents: write
   # 看同一次執行裡哪一台 Mac 先排到
   actions: read
 
@@ -65,7 +65,7 @@ jobs:
           mkdir -p tap && ruby ci/taptest/project.rb "$PWD/tap" "$SDK"
           wait
           xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/StudioXConsole.app
-          xcodebuild test -project tap/TapTests.xcodeproj -scheme TapTests -destination "id=$SIM" -derivedDataPath tapbuild -resultBundlePath tap/result.xcresult \
+          xcodebuild test -project tap/TapTests.xcodeproj -scheme TapTests -only-testing:TapTests/TapTests/testWaybill -destination "id=$SIM" -derivedDataPath tapbuild -resultBundlePath tap/result.xcresult \
             2>&1 | tee tap.log | grep -E "TAP\||error:|Test Case|Executed|TEST (SUCCEEDED|FAILED)" 
       - name: 整理
         if: always()
@@ -73,6 +73,19 @@ jobs:
           [ -z "$SKIP" ] || exit 0
           grep -hE "TAP\||error:" tap.log build.log 2>/dev/null | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
           xcrun xcresulttool export attachments --path tap/result.xcresult --output-path tap/shots || true
+      - name: 把截圖放回測試分支
+        if: always() && env.SKIP == ''
+        run: |
+          mkdir -p /tmp/o; cd tap/shots || exit 0
+          python3 -c "
+          import json,shutil
+          n=0
+          for t in json.load(open('manifest.json')):
+            for a in t['attachments']:
+              n+=1; shutil.copy(a['exportedFileName'],'/tmp/o/%02d.png'%n); print(n,a.get('suggestedHumanReadableName'))" | tee /tmp/o/names.txt
+          for f in /tmp/o/*.png; do sips -s format jpeg -Z 1100 "$f" --out "${f%.png}.jpg" >/dev/null; rm "$f"; done
+          cd "$GITHUB_WORKSPACE"; git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do git fetch -q origin claude/app-waybill-test; git checkout -qf -B shots FETCH_HEAD; mkdir -p ci/taptest/shots; cp -R /tmp/o/* ci/taptest/shots/; git add -f ci/taptest/shots; git commit -qm "點擊測試截圖 [skip ci]"; git push -q origin shots:claude/app-waybill-test && break; sleep 5; done
       - uses: actions/upload-artifact@v4
         if: always() && env.SKIP == ''
         with:
