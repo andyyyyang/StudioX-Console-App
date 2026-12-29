@@ -34,7 +34,7 @@ Signing & Capabilities 選自己的 Team 就能跑模擬器或實機。專案用
     還不是的人會先收到 Apple 的團隊邀請（Developer、只看得到這個 App、不能動憑證）；接受後再跑一次，就會收到 TestFlight 邀請
   - 推到 `main` 或 `claude/ios-app-prototype-4492mf`（App 的檔案有改）就跑，也可以在 Actions → TestFlight → Run workflow 手動跑
   - 版號用 UTC 時間（`2610021405`＝26/10/02 14:05），版本改 `MARKETING_VERSION`
-  - 用 GitHub 的 `xcode-27`（免費；`xcode-27-xlarge` 要錢，不用）打包。上傳前會檢查 App 裡寫的 SDK 是 iOS 27 以上：Apple 從 2027 年 4 月起不收更舊的（ITMS-90725）
+  - 用 GitHub 的 `xcode-27`（免費；`xcode-27-xlarge` 要錢，不用）打包。15 分鐘排不到 Mac 會自己再排，最多三次。上傳前會檢查 App 裡寫的 SDK 是 iOS 27 以上：Apple 從 2027 年 4 月起不收更舊的（ITMS-90725）
   - Secrets 還沒設定時整個流程跳過，不會失敗；Mac 的部分大約 10 分鐘（私有 repo 的 Mac 分鐘數是一般的 10 倍）
 
   **第一次設定（只有這幾步要在網頁上做）**：

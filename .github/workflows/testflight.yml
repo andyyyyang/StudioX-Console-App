@@ -15,14 +15,13 @@ on:
       - "StudioXConsole.xcodeproj/**"
       - "StudioXConsole.entitlements"
       - ".github/workflows/testflight.yml"
+      - ".github/workflows/testflight-build.yml"
       - "ci/**"
   workflow_dispatch:
 
 # GitHub 給這個流程的 token 只能讀 repo（簽章、上傳用的是 App Store Connect 的金鑰，不需要 GitHub 的寫入權限）
 permissions:
   contents: read
-  # 看同一次執行裡哪一台 Mac 先排到
-  actions: read
 
 # 一次出一版（排隊，不取消正在上傳的）
 concurrency:
@@ -73,197 +72,36 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: python3 ci/asc.py prepare
 
-  # Mac：這一次專用的憑證與描述檔、封存、上傳，結束就撤銷
-  build:
+  # Mac 打包（testflight-build.yml）。15 分鐘排不到 Mac 會被 GitHub 取消：再排，最多三次；排到了但失敗就停，不重打
+  build1:
     needs: prepare
     if: needs.prepare.outputs.ready == 'true'
-    # 只有 xcode-27 這種 Mac 有 Xcode 27（別的只到 26，Apple 4 月起不收）；xcode-27-xlarge 要錢，不用。
-    # 之後有別種 Mac 也裝了 27 以上，加進 matrix 就會一起排，先排到的那台打包，後到的馬上讓開
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [xcode-27]
-    continue-on-error: true
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    outputs:
-      version: ${{ steps.meta.outputs.version }}
-      build: ${{ steps.meta.outputs.build }}
-      uploaded: ${{ steps.upload.outputs.uploaded }}
-    env:
-      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-      ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-    steps:
-      - name: 先排到的打包，後到的讓開
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sleep 6
-          first=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=50" --jq \
-            '[.jobs[] | select((.name | startswith("build")) and (.runner_name // "") != "" and (.status == "in_progress" or .conclusion == "success"))] | sort_by(.started_at, .name) | .[0].name // ""')
-          echo "先排到的：$first"
-          [ -z "$first" ] || [ "$first" = "build (${{ matrix.os }})" ] || { echo "::notice::$first 已經在打包，這台讓開"; exit 1; }
-
-      - uses: actions/checkout@v5
-
-      - name: 選 Xcode（27 以上的正式版）
-        run: |
-          best=$(sh ci/pick_xcode.sh)
-          sudo xcode-select -s "$best/Contents/Developer"
-          xcodebuild -version
-          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-          echo "- 用 $(xcodebuild -version | head -1)（iOS $sdk SDK）建置" >> "$GITHUB_STEP_SUMMARY"
-
-      - id: meta
-        name: 版本與版號
-        run: |
-          version=$(grep -m1 "MARKETING_VERSION = " StudioXConsole.xcodeproj/project.pbxproj | sed -E 's/.*= ([^;]+);/\1/')
-          build=$(date -u +%y%m%d%H%M)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "build=$build" >> "$GITHUB_OUTPUT"
-          echo "- 版本 $version（$build）" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 金鑰、工具、暫時的鑰匙圈
-        run: |
-          mkdir -p "$RUNNER_TEMP/keys" "$RUNNER_TEMP/signing"
-          printf '%b\n' "$ASC_PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
-          echo "KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8" >> "$GITHUB_ENV"
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
-          echo "PY=$RUNNER_TEMP/venv/bin/python" >> "$GITHUB_ENV"
-          # 簽章用的鑰匙圈：這一次的憑證與私鑰放這裡，結束就刪掉
-          pass=$(uuidgen)
-          echo "::add-mask::$pass"
-          kc="$RUNNER_TEMP/signing.keychain-db"
-          security create-keychain -p "$pass" "$kc"
-          security set-keychain-settings -lut 7200 "$kc"
-          security unlock-keychain -p "$pass" "$kc"
-          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          echo "KEYCHAIN=$kc" >> "$GITHUB_ENV"
-          echo "KEYCHAIN_PASS=$pass" >> "$GITHUB_ENV"
-          # Apple 的中繼憑證（簽章鏈要完整）
-          curl -sSfL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o "$RUNNER_TEMP/wwdr.cer"
-          security import "$RUNNER_TEMP/wwdr.cer" -k "$kc" -T /usr/bin/codesign || true
-
-      - id: sign
-        name: 這一次專用的憑證與描述檔（App Store Connect API）
-        run: |
-          "$PY" ci/asc.py signing --dir "$RUNNER_TEMP/signing" --name "StudioX CI ${{ steps.meta.outputs.build }}"
-          security import "$RUNNER_TEMP/signing/signing.p12" -k "$KEYCHAIN" -P "$(cat "$RUNNER_TEMP/signing/signing.pass")" -T /usr/bin/codesign -T /usr/bin/security
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN" >/dev/null
-          echo "PROFILE_NAME=StudioX CI ${{ steps.meta.outputs.build }}" >> "$GITHUB_ENV"
-          security find-identity -v -p codesigning "$KEYCHAIN" | sed 's/[0-9A-F]\{40\}/<sha1>/'
-
-      - name: 安裝描述檔
-        run: |
-          uuid="${{ steps.sign.outputs.profile_uuid }}"
-          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
-            mkdir -p "$dir"
-            cp "$RUNNER_TEMP/signing/profile.mobileprovision" "$dir/$uuid.mobileprovision"
-          done
-
-      # Xcode 26 起 Metal 編譯工具要另外下載，有的 runner 沒先裝（Intel 那台就沒有）
-      - name: 缺 Metal 編譯工具就裝
-        run: |
-          if xcrun metal --version >/dev/null 2>&1; then echo "已經有了"; exit 0; fi
-          for i in 1 2 3; do xcodebuild -downloadComponent MetalToolchain && break; sleep 15; done
-          xcrun metal --version
-
-      - name: 封存
-        run: |
-          set -o pipefail
-          xcodebuild archive \
-            -project StudioXConsole.xcodeproj \
-            -scheme StudioXConsole \
-            -configuration Release \
-            -destination "generic/platform=iOS" \
-            -archivePath "$RUNNER_TEMP/StudioX.xcarchive" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
-            CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/signing/appstore.entitlements" \
-            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
-            CURRENT_PROJECT_VERSION="${{ steps.meta.outputs.build }}" \
-            2>&1 | tee "$RUNNER_TEMP/archive.log" | grep -E "error:|warning:|ARCHIVE (SUCCEEDED|FAILED)" || true
-          grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/archive.log"
-
-      # 2027 年 4 月起 Apple 只收 iOS 27 SDK 以上打包的 App（ITMS-90725）：上傳前看 App 裡實際寫的是哪個 SDK
-      - name: 確認用的是 iOS 27 以上的 SDK
-        run: |
-          plist="$RUNNER_TEMP/StudioX.xcarchive/Products/Applications/StudioXConsole.app/Info.plist"
-          get() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
-          sdk=$(get DTSDKName); min=$(get MinimumOSVersion)
-          echo "SDK $sdk（$(get DTSDKBuild)）・Xcode $(get DTXcode)（$(get DTXcodeBuild)）・最低系統 iOS $min"
-          echo "- App 裡寫的 SDK：$sdk，最低系統 iOS $min" >> "$GITHUB_STEP_SUMMARY"
-          major=${sdk#iphoneos}; major=${major%%.*}
-          [ "$major" -ge 27 ] || { echo "::error::這一版是用 $sdk 打包的，Apple 從 2027 年 4 月起不收"; exit 1; }
-
-      - name: 上傳到 App Store Connect
-        id: upload
-        run: |
-          set -o pipefail
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>signingCertificate</key><string>Apple Distribution</string>
-            <key>provisioningProfiles</key>
-            <dict><key>$BUNDLE_ID</key><string>$PROFILE_NAME</string></dict>
-            <key>uploadSymbols</key><true/>
-            <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict>
-          </plist>
-          PLIST
-          xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/StudioX.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -exportPath "$RUNNER_TEMP/export" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" \
-            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            2>&1 | tee "$RUNNER_TEMP/export.log" | grep -E "error|warning:|EXPORT (SUCCEEDED|FAILED)|[Uu]pload" || true
-          grep -q "EXPORT SUCCEEDED" "$RUNNER_TEMP/export.log"
-          echo "- 上傳好了，Apple 正在處理" >> "$GITHUB_STEP_SUMMARY"
-          echo "uploaded=true" >> "$GITHUB_OUTPUT"
-
-      - name: 撤銷這一次的憑證、刪掉描述檔
-        if: always() && steps.sign.outputs.cert_id != ''
-        run: '"$PY" ci/asc.py cleanup --cert "${{ steps.sign.outputs.cert_id }}" --profile "${{ steps.sign.outputs.profile_id }}"'
-
-      - name: 清掉金鑰與鑰匙圈
-        if: always()
-        run: |
-          rm -rf "$RUNNER_TEMP/keys" "$RUNNER_TEMP/signing"
-          [ -n "$KEYCHAIN" ] && security delete-keychain "$KEYCHAIN" || true
-          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/${{ steps.sign.outputs.profile_uuid }}.mobileprovision" \
-                "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/${{ steps.sign.outputs.profile_uuid }}.mobileprovision"
-
-      - uses: actions/upload-artifact@v5
-        if: always()
-        with:
-          name: testflight-logs-${{ matrix.os }}
-          path: |
-            ${{ runner.temp }}/archive.log
-            ${{ runner.temp }}/export.log
-          retention-days: 7
+    uses: ./.github/workflows/testflight-build.yml
+    with: {try: "1"}
+    secrets: inherit
+  build2:
+    needs: [prepare, build1]
+    if: "!cancelled() && needs.prepare.outputs.ready == 'true' && needs.build1.outputs.started != 'true'"
+    uses: ./.github/workflows/testflight-build.yml
+    with: {try: "2"}
+    secrets: inherit
+  build3:
+    needs: [prepare, build1, build2]
+    if: "!cancelled() && needs.prepare.outputs.ready == 'true' && needs.build1.outputs.started != 'true' && needs.build2.outputs.started != 'true'"
+    uses: ./.github/workflows/testflight-build.yml
+    with: {try: "3"}
+    secrets: inherit
 
   # 回到 Linux：等 Apple 處理好、寫「測試內容」、交給內部測試群組、寄 TestFlight 邀請（等待的時間不花 Mac 的分鐘數）
   finish:
-    needs: [prepare, build]
-    if: always() && needs.build.outputs.uploaded == 'true'
+    needs: [prepare, build1, build2, build3]
+    if: always() && (needs.build1.outputs.uploaded || needs.build2.outputs.uploaded || needs.build3.outputs.uploaded) == 'true'
     runs-on: ubuntu-latest
     # 等 Apple 處理最多 40 分鐘，[public] 再等測試版審核最多 40 分鐘
     timeout-minutes: 95
     env:
+      VERSION: ${{ needs.build1.outputs.version || needs.build2.outputs.version || needs.build3.outputs.version }}
+      BUILD: ${{ needs.build1.outputs.build || needs.build2.outputs.build || needs.build3.outputs.build }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
@@ -278,7 +116,7 @@ jobs:
         id: finish
         run: |
           {
-            echo "${{ needs.build.outputs.version }}（${{ needs.build.outputs.build }}）・${GITHUB_REF_NAME}"
+            echo "${VERSION}（${BUILD}）・${GITHUB_REF_NAME}"
             echo
             # 這一版改了什麼：拿掉自動截圖的提交和 [public] 這類流程標記
             git log -12 --no-merges --pretty=format:'%s' | grep -v '^UI 截圖' | head -8 \
@@ -286,19 +124,19 @@ jobs:
           } > notes.txt
           python3 ci/asc.py finish \
             --app "${{ needs.prepare.outputs.app_id }}" \
-            --version "${{ needs.build.outputs.version }}" \
-            --build "${{ needs.build.outputs.build }}" \
+            --version "$VERSION" \
+            --build "$BUILD" \
             --notes notes.txt
       - name: Apple 看到的 SDK 版本
         continue-on-error: true
-        run: python3 ci/build_info.py --app "${{ needs.prepare.outputs.app_id }}" --build "${{ needs.build.outputs.build }}"
+        run: python3 ci/build_info.py --app "${{ needs.prepare.outputs.app_id }}" --build "$BUILD"
       # 提交訊息有 [public]：這一版也給公開測試（外部測試員，ci/testflight_public.py），送 Apple 的測試版審核
       - name: 給公開測試
         if: contains(github.event.head_commit.message, '[public]')
         run: |
           python3 ci/testflight_public.py \
-            --version "${{ needs.build.outputs.version }}" \
-            --build "${{ needs.build.outputs.build }}" \
+            --version "$VERSION" \
+            --build "$BUILD" \
             --wait 40
       # App Store：審核通過、在等發布的版本直接發布；審核中的改成通過就自動發布（ci/appstore.py release）
       - name: App Store 審核通過就發布
