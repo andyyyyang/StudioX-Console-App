@@ -183,6 +183,25 @@ INTRO = ("StudioX 測試版：首頁的 Xena 每日重點、收件匣（網站�
          "有問題在 TestFlight 截圖回報。")
 
 
+def for_outside(notes):
+    """給外部測試員看的改動：拿掉第一行的分支名稱、只跟建置流程有關的「TestFlight：」"""
+    lines = [x for x in notes.splitlines() if not x.startswith("・TestFlight：") and "・claude/" not in x and not x.endswith("・main")]
+    return "\n".join(lines).strip()
+
+
+def list_group_builds(group):
+    """這個群組現在有哪些版本：審核狀態、哪天到期（過期就裝不了）、公開連結開著沒"""
+    a = group["attributes"]
+    summary(f"- 群組「{a.get('name')}」：公開連結{'開著' if a.get('publicLinkEnabled') else '關著'}，上限 {a.get('publicLinkLimit')} 人")
+    builds = call("GET", f"/betaGroups/{group['id']}/builds", query={"limit": 20}).get("data", [])
+    for b in builds:
+        x = b["attributes"]
+        state = external_state(b["id"])
+        summary(f"  - {x.get('version')}：{STATES.get(state, state or '?')}，到期 {(x.get('expirationDate') or '?')[:10]}")
+    if not builds:
+        summary("  - 還沒有版本")
+
+
 def what_to_test(build_id, locale):
     """外部測試一定要有「測試內容」：開頭一段給外部測試員的說明，後面接 TestFlight 流程寫的這一版改了什麼"""
     locs = call("GET", f"/builds/{build_id}/betaBuildLocalizations").get("data", [])
@@ -195,6 +214,7 @@ def what_to_test(build_id, locale):
         notes = (loc["attributes"].get("whatsNew") or "").strip()
         if notes.startswith(INTRO):
             continue
+        notes = for_outside(notes)
         text = f"{INTRO}\n\n{notes}" if notes else INTRO
         call("PATCH", f"/betaBuildLocalizations/{loc['id']}", {"data": {
             "type": "betaBuildLocalizations", "id": loc["id"], "attributes": {"whatsNew": text[:4000]}}})
@@ -243,6 +263,7 @@ def main():
         sys.exit(1)
 
     group = public_group(a["id"])
+    list_group_builds(group)
     build = pick_build(a["id"], args.version, args.build)
     number = build["attributes"].get("version")
     what_to_test(build["id"], a["attributes"].get("primaryLocale") or m["locale"])
