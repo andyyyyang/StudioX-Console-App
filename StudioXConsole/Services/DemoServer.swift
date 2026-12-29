@@ -930,19 +930,20 @@ nonisolated enum DemoServer {
     /// 現場排隊 → 線上成交（示範：區間越長數字越大）
     /// orders: false＝門市人員的 queue_report（沒有商品、訂單、金額的欄位）
     private static func queueReport(days: Int, orders withOrders: Bool = true) -> String {
-        let k = Double(max(7, min(days, 365))) / 30
+        let k = Double(max(withOrders ? 7 : 1, min(days, 365))) / 30
         func n(_ base: Double) -> Int { max(1, Int((base * k).rounded())) }
         let tickets = n(420), scanned = n(236), viewed = n(118), carted = n(41), ordered = n(17)
         let orders = n(38), coupon = n(19), member = n(8), device = orders - coupon - member
         let claimed = n(64), used = n(27), newMembers = n(41), fromQueue = n(52), reminded = n(22), usedAfterReminder = n(9)
         let pct = { (a: Int, b: Int) in b > 0 ? Int((Double(a) / Double(b) * 100).rounded()) : 0 }
         let revenue = orders * 1580
-        let week = [52, 48, 96, 88, 61, 55, 44]
+        // 每一天（一週一輪）：加起來就是上面的總數
+        let week = [(16, 9, 3), (12, 7, 1), (20, 11, 3), (18, 10, 3), (11, 6, 2), (12, 7, 2), (9, 5, 1)]
         let daily = (0..<min(days, 31)).map { i -> String in
-            let t = week[i % 7]
-            return #"{"date":"\#(day(i))","tickets":\#(t),"called":\#(t - 1 - i % 3),"missed":\#(i % 3),"scanned":\#(t * 9 / 16),"claimed":\#(t / 8)}"#
+            let d = week[i % 7]
+            return #"{"date":"\#(day(i))","tickets":\#(d.0),"called":\#([2, 5].contains(i % 7) ? d.0 - 1 : d.0),"missed":\#([2, 3, 4].contains(i % 7) ? 1 : 0),"scanned":\#(d.1),"claimed":\#(d.2)}"#
         }.joined(separator: ",")
-        let calls = #""calls":{"called":\#(tickets - n(9)),"missed":\#(n(12)),"avgWaitSeconds":1140},"daily":[\#(daily)]"#
+        let calls = #""calls":{"called":\#(tickets - max(1, days * 2 / 7)),"missed":\#(n(12)),"avgWaitSeconds":1140},"daily":[\#(daily)]"#
         if !withOrders {
             return #"{"days":\#(days),"tickets":\#(tickets),"scanned":\#(scanned),"scanRatePercent":\#(pct(scanned, tickets)),"gift":{"claimed":\#(claimed),"newMembers":\#(newMembers),"used":\#(used)},\#(calls)}"#
         }
