@@ -215,6 +215,7 @@ struct MainView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabBarMinimizeBehavior(.onScrollDown)
+        .searchTabApart()
         .tabViewSidebarHeader {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
@@ -323,6 +324,17 @@ struct WindowPaint: UIViewRepresentable {
         override func didMoveToWindow() {
             super.didMoveToWindow()
             window?.backgroundColor = Theme.pageUIColor
+        }
+    }
+}
+
+private extension View {
+    /// 放大鏡維持自己一顆圓圈、在分頁列右邊：用 iOS 27 SDK 打包後，系統預設會把它收進分頁列裡（iOS 26 本來就是分開的）
+    @ViewBuilder func searchTabApart() -> some View {
+        if #available(iOS 27, *) {
+            tabViewSearchActivation(.searchTabSelection)
+        } else {
+            self
         }
     }
 }
