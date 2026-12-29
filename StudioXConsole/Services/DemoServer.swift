@@ -932,9 +932,10 @@ nonisolated enum DemoServer {
     private static func queueReport(days: Int, orders withOrders: Bool = true) -> String {
         let k = Double(max(withOrders ? 7 : 1, min(days, 365))) / 30
         func n(_ base: Double) -> Int { max(1, Int((base * k).rounded())) }
-        let tickets = n(420), scanned = n(236), viewed = n(118), carted = n(41), ordered = n(17)
+        let today = days == 1 && !withOrders
+        let tickets = today ? 16 : n(420), scanned = today ? 9 : n(236), viewed = n(118), carted = n(41), ordered = n(17)
         let orders = n(38), coupon = n(19), member = n(8), device = orders - coupon - member
-        let claimed = n(64), used = n(27), newMembers = n(41), fromQueue = n(52), reminded = n(22), usedAfterReminder = n(9)
+        let claimed = today ? 3 : n(64), used = n(27), newMembers = n(41), fromQueue = n(52), reminded = n(22), usedAfterReminder = n(9)
         let pct = { (a: Int, b: Int) in b > 0 ? Int((Double(a) / Double(b) * 100).rounded()) : 0 }
         let revenue = orders * 1580
         // 每一天（一週一輪）：加起來就是上面的總數
@@ -943,7 +944,7 @@ nonisolated enum DemoServer {
             let d = week[i % 7]
             return #"{"date":"\#(day(i))","tickets":\#(d.0),"called":\#([2, 5].contains(i % 7) ? d.0 - 1 : d.0),"missed":\#([2, 3, 4].contains(i % 7) ? 1 : 0),"scanned":\#(d.1),"claimed":\#(d.2)}"#
         }.joined(separator: ",")
-        let calls = #""calls":{"called":\#(tickets - max(1, days * 2 / 7)),"missed":\#(n(12)),"avgWaitSeconds":1140},"daily":[\#(daily)]"#
+        let calls = #""calls":{"called":\#(today ? tickets : tickets - max(1, days * 2 / 7)),"missed":\#(today ? 0 : n(12)),"avgWaitSeconds":1140},"daily":[\#(daily)]"#
         if !withOrders {
             return #"{"days":\#(days),"tickets":\#(tickets),"scanned":\#(scanned),"scanRatePercent":\#(pct(scanned, tickets)),"gift":{"claimed":\#(claimed),"newMembers":\#(newMembers),"used":\#(used)},\#(calls)}"#
         }
